@@ -75,3 +75,40 @@ def render_eplan_crop(
         output_path.parent.mkdir(parents=True, exist_ok=True)
         img.save(output_path, format="PNG", optimize=True)
     return output_path
+
+
+def render_eplan_full_page(
+    pdf_page: int,
+    bbox: Optional[Tuple[float, float, float, float]] = None,
+    output_path: Optional[Path] = None,
+    dpi: int = 180,
+    highlight_color: Tuple[int, int, int] = (220, 38, 38),
+    pdf_path: Path = EPLAN_MASTER_PDF,
+) -> Path:
+    """Renderiza a folha EPLAN inteira (com cabeçalho, colunas e cadeia completa), destacando `bbox` se fornecido."""
+    CROPS_DIR.mkdir(parents=True, exist_ok=True)
+    if output_path is None:
+        output_path = CROPS_DIR / f"full_p{pdf_page}.png"
+
+    with pymupdf.open(pdf_path) as doc:
+        page = doc[pdf_page - 1]
+        scale = dpi / 72.0
+        pix = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
+        img = Image.frombytes("RGB", [pix.width, pix.height], pix.samples)
+
+        if bbox is not None:
+            x0, y0, x1, y1 = bbox
+            draw = ImageDraw.Draw(img)
+            rx0 = max(0, int(x0 * scale) - 6)
+            ry0 = max(0, int(y0 * scale) - 6)
+            rx1 = min(img.width - 1, int(x1 * scale) + 6)
+            ry1 = min(img.height - 1, int(y1 * scale) + 6)
+            for offset in range(4):
+                draw.rectangle(
+                    [rx0 - offset, ry0 - offset, rx1 + offset, ry1 + offset],
+                    outline=highlight_color,
+                )
+
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        img.save(output_path, format="PNG", optimize=True)
+    return output_path

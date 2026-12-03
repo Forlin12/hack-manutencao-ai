@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import pymupdf
 
 from src.config import CROPS_DIR, DB_PATH, EPLAN_MASTER_PDF
-from src.eplan_cropper import render_eplan_crop
+from src.eplan_cropper import render_eplan_crop, render_eplan_full_page
 
 
 STOPWORDS_PT = {
@@ -755,35 +755,33 @@ def retrieve_context(
             pno = ph["pdf_page"]
             if pno in used_pages:
                 continue
-            # Tenta achar bbox por link saindo dessa página ou por search_for()
-            bbox = None
+            # Prioriza busca direta por tag/I/O/termo na folha antes de cair em link genérico
+            kw_search = signals["tags"] + signals["io_addrs"] + signals["de_terms"][:3]
+            bbox = _find_tag_bbox_on_page(pno, kw_search)
             focus_label = ph["title"]
-            for _sc, lk in prioritized_links:
-                if lk["src_page"] == pno:
-                    bbox = (lk["src_x0"], lk["src_y0"], lk["src_x1"], lk["src_y1"])
-                    focus_label = lk["src_label"]
-                    break
             if bbox is None:
-                kw_search = signals["tags"] + signals["io_addrs"] + signals["de_terms"][:3]
-                bbox = _find_tag_bbox_on_page(pno, kw_search)
-            if bbox is not None:
-                fname = CROPS_DIR / f"crop_p{pno}_{int(time.time()*1000)%100000}.png"
-                out_png = render_eplan_crop(pdf_page=pno, bbox=bbox, output_path=fname, padding_pt=145.0, dpi=300)
-                crops.append(
-                    {
-                        "image_path": str(out_png),
-                        "source_doc": EPLAN_MASTER_PDF.name,
-                        "pdf_page": pno,
-                        "eplan_page_id": ph["eplan_page_id"],
-                        "title": ph["title"],
-                        "focus_label": focus_label,
-                        "reason": "Folha esquemática principal relacionada ao sintoma/tag",
-                    }
-                )
-                used_pages.add(pno)
-                break
+                for _sc, lk in prioritized_links:
+                    if lk["src_page"] == pno:
+                        bbox = (lk["src_x0"], lk["src_y0"], lk["src_x1"], lk["src_y1"])
+                        focus_label = lk["src_label"]
+                        break
+            fname = CROPS_DIR / f"full_p{pno}_{int(time.time()*1000)%100000}.png"
+            out_png = render_eplan_full_page(pdf_page=pno, bbox=bbox, output_path=fname, dpi=180)
+            crops.append(
+                {
+                    "image_path": str(out_png),
+                    "source_doc": EPLAN_MASTER_PDF.name,
+                    "pdf_page": pno,
+                    "eplan_page_id": ph["eplan_page_id"],
+                    "title": ph["title"],
+                    "focus_label": focus_label,
+                    "reason": "Folha esquemática completa (com destaque no ponto encontrado)",
+                }
+            )
+            used_pages.add(pno)
+            break
 
-        # Segundo recorte: destino de referência cruzada com highlight bbox exato (ex.: Pneumático -> Elétrico)
+        # Segundo recorte: destino de referência cruzada com zoom 300 DPI ampliado
         for _sc, lk in prioritized_links:
             if len(crops) >= max_crops:
                 break
@@ -795,7 +793,7 @@ def retrieve_context(
                 pdf_page=dst_p,
                 bbox=(lk["dst_x0"], lk["dst_y0"], lk["dst_x1"], lk["dst_y1"]),
                 output_path=fname,
-                padding_pt=135.0,
+                padding_pt=240.0,
                 dpi=300,
             )
             crops.append(
