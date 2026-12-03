@@ -12,6 +12,7 @@ import streamlit as st
 
 from src.agent import stream_diagnosis
 from src.config import CROPS_DIR, DB_PATH
+from src.decision_tree import OPERATOR_TREE
 from src.eplan_cropper import render_eplan_full_page
 
 load_dotenv()
@@ -68,6 +69,12 @@ if "messages" not in st.session_state:
     st.session_state.messages = []
 if "pending_prompt" not in st.session_state:
     st.session_state.pending_prompt = None
+if "tree_node" not in st.session_state:
+    st.session_state.tree_node = "root"
+if "tree_history" not in st.session_state:
+    st.session_state.tree_history = []
+if "app_mode" not in st.session_state:
+    st.session_state.app_mode = "🛠️ Triagem Rápida (Operador)"
 
 # =============================================================================
 # BARRA LATERAL (100% em Português)
@@ -151,9 +158,66 @@ with st.sidebar:
 # =============================================================================
 st.title("Assistente de Manutenção Industrial — RC1-50P-16001")
 st.caption(
-    "Diagnóstico guiado, rastreabilidade obrigatória e recortes cirúrgicos em 300 DPI do esquema EPLAN (`14-01E422737.pdf`). "
+    "Triagem Nível 1 para Operador + Diagnóstico Técnico com Grafo EPLAN (`14-01E422737.pdf`). "
     "Comunicação 100% em Português."
 )
+
+app_mode = st.radio(
+    "Modo de Atendimento",
+    ["🛠️ Triagem Rápida (Operador)", "💬 Diagnóstico Técnico (IA)"],
+    horizontal=True,
+    key="app_mode",
+)
+
+
+def render_operator_tree() -> None:
+    """Árvore de decisão guiada para o operador resolver problemas simples com segurança."""
+    node_id = st.session_state.get("tree_node", "root")
+    node = OPERATOR_TREE.get(node_id, OPERATOR_TREE["root"])
+
+    nav_cols = st.columns([1, 1, 4])
+    with nav_cols[0]:
+        if st.session_state.tree_history and st.button("⬅️ Voltar", use_container_width=True):
+            st.session_state.tree_node = st.session_state.tree_history.pop()
+            st.rerun()
+    with nav_cols[1]:
+        if node_id != "root" and st.button("🔄 Reiniciar", use_container_width=True):
+            st.session_state.tree_node = "root"
+            st.session_state.tree_history = []
+            st.rerun()
+
+    st.subheader(node.title)
+    if node.question:
+        st.markdown(f"**{node.question}**")
+        for idx, opt in enumerate(node.options):
+            if st.button(opt.label, use_container_width=True, key=f"tree_{node.node_id}_{idx}"):
+                st.session_state.tree_history.append(node.node_id)
+                st.session_state.tree_node = opt.next_node_id
+                st.rerun()
+
+    if node.outcome_type:
+        if node.outcome_type == "operator_ok":
+            st.success("✅ **Procedimento seguro para o Operador:**")
+        else:
+            st.error("🚨 **Problema complexo ou elétrico — Escalar para a Manutenção:**")
+
+        for i_step, step in enumerate(node.instructions, 1):
+            st.markdown(f"{i_step}. {step}")
+
+        if node.safety_note:
+            st.warning(f"⚠️ **Segurança:** {node.safety_note}")
+
+        st.divider()
+        esc_prompt = node.escalation_prompt or f"Ocorrência na triagem ({node.title}): não resolveu com o procedimento de operador."
+        if st.button("🚨 Não resolveu — Enviar para Diagnóstico Técnico (IA)", type="primary", use_container_width=True):
+            st.session_state.pending_prompt = esc_prompt
+            st.session_state.app_mode = "💬 Diagnóstico Técnico (IA)"
+            st.rerun()
+
+
+if app_mode == "🛠️ Triagem Rápida (Operador)":
+    render_operator_tree()
+    st.stop()
 
 if not st.session_state.messages:
     st.markdown("**Exemplos rápidos para testar agora:**")

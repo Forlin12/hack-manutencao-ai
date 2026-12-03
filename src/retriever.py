@@ -10,6 +10,7 @@ import re
 import sqlite3
 import time
 from dataclasses import dataclass, field
+from contextlib import closing
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -206,9 +207,18 @@ def retrieve_context(
 ) -> Dict[str, Any]:
     """Executa busca multi-domínio completa em paralelo lógico no SQLite + recortes 300 DPI."""
     t_start = time.perf_counter()
-    conn = sqlite3.connect(str(db_path))
-    conn.row_factory = sqlite3.Row
+    with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
+        conn.row_factory = sqlite3.Row
+        return _retrieve_with_conn(conn, query_pt, generate_crops, max_crops, t_start)
 
+
+def _retrieve_with_conn(
+    conn: sqlite3.Connection,
+    query_pt: str,
+    generate_crops: bool,
+    max_crops: int,
+    t_start: float,
+) -> Dict[str, Any]:
     signals = extract_signals(conn, query_pt)
 
     # -------------------------------------------------------------------------
@@ -822,7 +832,6 @@ def retrieve_context(
             used_pages.add(dst_p)
 
     t_end = time.perf_counter()
-    conn.close()
 
     # Lista de tags/páginas verificadas para guardrail de zero alucinação
     verified_pages = [

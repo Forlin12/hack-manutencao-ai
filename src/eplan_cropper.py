@@ -41,6 +41,8 @@ def render_eplan_crop(
 
     x0, y0, x1, y1 = bbox
     with pymupdf.open(pdf_path) as doc:
+        if pdf_page < 1 or pdf_page > len(doc):
+            raise ValueError(f"Página PDF fora do intervalo (1..{len(doc)}): {pdf_page}")
         page = doc[pdf_page - 1]
         page_rect = page.rect
 
@@ -91,6 +93,8 @@ def render_eplan_full_page(
         output_path = CROPS_DIR / f"full_p{pdf_page}.png"
 
     with pymupdf.open(pdf_path) as doc:
+        if pdf_page < 1 or pdf_page > len(doc):
+            raise ValueError(f"Página PDF fora do intervalo (1..{len(doc)}): {pdf_page}")
         page = doc[pdf_page - 1]
         scale = dpi / 72.0
         pix = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
