@@ -1,0 +1,2457 @@
+{
+  "total": 100,
+  "passed": 100,
+  "failed": 0,
+  "pass_rate_pct": 100.0,
+  "db_latency_ms": {
+    "mean": 36.9,
+    "p50": 32.8,
+    "p95": 78.0,
+    "max": 181.5
+  },
+  "by_category": {
+    "1_DX200_Robo": {
+      "pass": 10,
+      "total": 10
+    },
+    "2_SEW_Servodrives": {
+      "pass": 10,
+      "total": 10
+    },
+    "3_Esteiras_3RM1": {
+      "pass": 10,
+      "total": 10
+    },
+    "4_CLP_PROFINET_IO": {
+      "pass": 10,
+      "total": 10
+    },
+    "5_Pneumatica": {
+      "pass": 10,
+      "total": 10
+    },
+    "6_Seguranca_MGB": {
+      "pass": 10,
+      "total": 10
+    },
+    "7_Climatizador_Rittal": {
+      "pass": 10,
+      "total": 10
+    },
+    "8_Perifericos_OEM": {
+      "pass": 10,
+      "total": 10
+    },
+    "9_Bornes_BOM_XRef": {
+      "pass": 10,
+      "total": 10
+    },
+    "10_Edge_Guardrail": {
+      "pass": 10,
+      "total": 10
+    }
+  },
+  "failures": [],
+  "results": [
+    {
+      "id": 1,
+      "cat": "1_DX200_Robo",
+      "q": "O robô 1 parou com alarme 0010 no controlador DX200",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 34.7,
+      "crop_ms": 580.8,
+      "wall_ms": 616.5,
+      "counts": {
+        "dx200": 1,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 1
+      },
+      "top_pages": [
+        "=RO/6",
+        "=RO/10",
+        "=RO/12"
+      ]
+    },
+    {
+      "id": 2,
+      "cat": "1_DX200_Robo",
+      "q": "Apareceu o alarme 0020 na tela do robô Yaskawa",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 28.3,
+      "crop_ms": 0.0,
+      "wall_ms": 29.1,
+      "counts": {
+        "dx200": 5,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=RO/6",
+        "=RO/10",
+        "=RO/12"
+      ]
+    },
+    {
+      "id": 3,
+      "cat": "1_DX200_Robo",
+      "q": "O robô 1 travou com alarme 0116 de comunicação",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 31.0,
+      "crop_ms": 0.0,
+      "wall_ms": 31.8,
+      "counts": {
+        "dx200": 1,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=RO/6",
+        "=RO/10",
+        "=RO/12"
+      ]
+    },
+    {
+      "id": 4,
+      "cat": "1_DX200_Robo",
+      "q": "Erro 0117 no controlador DX200, o que verificar?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.1,
+      "crop_ms": 0.0,
+      "wall_ms": 33.8,
+      "counts": {
+        "dx200": 1,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=RO/2",
+        "=RO/20",
+        "=PN/5"
+      ]
+    },
+    {
+      "id": 5,
+      "cat": "1_DX200_Robo",
+      "q": "Alarme 4207 no robô DX200 durante movimento",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 31.1,
+      "crop_ms": 557.8,
+      "wall_ms": 589.9,
+      "counts": {
+        "dx200": 5,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 1
+      },
+      "top_pages": [
+        "=RO/6",
+        "=RO/10",
+        "=RO/12"
+      ]
+    },
+    {
+      "id": 6,
+      "cat": "1_DX200_Robo",
+      "q": "O robô 2 disparou proteção de colisão e não move",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 35.5,
+      "crop_ms": 0.0,
+      "wall_ms": 36.2,
+      "counts": {
+        "dx200": 4,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=RO/20",
+        "=RO/6",
+        "=RO/10"
+      ]
+    },
+    {
+      "id": 7,
+      "cat": "1_DX200_Robo",
+      "q": "Como funciona o circuito de emergência e desligamento em grupo dos robôs?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.4,
+      "crop_ms": 0.0,
+      "wall_ms": 34.0,
+      "counts": {
+        "dx200": 4,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=RO/6",
+        "=RO/10",
+        "=RO/12"
+      ]
+    },
+    {
+      "id": 8,
+      "cat": "1_DX200_Robo",
+      "q": "Onde vejo o módulo de entradas e saídas DI/DO do robô 1?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 31.3,
+      "crop_ms": 0.0,
+      "wall_ms": 32.2,
+      "counts": {
+        "dx200": 4,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=RO/10",
+        "=RO/12",
+        "=ZUF+R/11"
+      ]
+    },
+    {
+      "id": 9,
+      "cat": "1_DX200_Robo",
+      "q": "Falha de comunicação entre placa YCP21 e placa de segurança no DX200",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 35.3,
+      "crop_ms": 0.0,
+      "wall_ms": 36.0,
+      "counts": {
+        "dx200": 4,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ZUF+R/1",
+        "=ABS+R/1",
+        "=RO/1"
+      ]
+    },
+    {
+      "id": 10,
+      "cat": "1_DX200_Robo",
+      "q": "Válvulas pneumáticas da garra do robô 1 não atuam",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.5,
+      "crop_ms": 0.0,
+      "wall_ms": 31.7,
+      "counts": {
+        "dx200": 4,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=PN/4",
+        "=PN/5",
+        "=ZUF+PN/2"
+      ]
+    },
+    {
+      "id": 11,
+      "cat": "2_SEW_Servodrives",
+      "q": "Servodrive SEW apresentou erro F01 sobrecorrente",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 31.1,
+      "crop_ms": 1042.5,
+      "wall_ms": 1074.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 1
+      },
+      "top_pages": [
+        "=ALG/17",
+        "=SS3/3.a",
+        "=SS5/3.a"
+      ]
+    },
+    {
+      "id": 12,
+      "cat": "2_SEW_Servodrives",
+      "q": "O inversor MDX61B deu falha F03 fuga à terra",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.3,
+      "crop_ms": 0.0,
+      "wall_ms": 30.9,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/17",
+        "=SS3/3.a",
+        "=SS5/3.a"
+      ]
+    },
+    {
+      "id": 13,
+      "cat": "2_SEW_Servodrives",
+      "q": "Erro F04 no chopper de frenagem do servodrive",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.1,
+      "crop_ms": 0.0,
+      "wall_ms": 33.7,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/17.a",
+        "=ALG/17",
+        "=UESI/105"
+      ]
+    },
+    {
+      "id": 14,
+      "cat": "2_SEW_Servodrives",
+      "q": "Servodrive com alarme F06 falta de fase na alimentação",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.3,
+      "crop_ms": 0.0,
+      "wall_ms": 31.0,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/80",
+        "=SS2/80",
+        "=SS3/25"
+      ]
+    },
+    {
+      "id": 15,
+      "cat": "2_SEW_Servodrives",
+      "q": "Falha F07 sobretensão no barramento CC do servodrive",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 32.8,
+      "crop_ms": 339.2,
+      "wall_ms": 373.0,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 1
+      },
+      "top_pages": [
+        "=ALG/17.a",
+        "=ALG/17",
+        "=UESI/105"
+      ]
+    },
+    {
+      "id": 16,
+      "cat": "2_SEW_Servodrives",
+      "q": "O servodrive da mesa giratória do gravador 1 travou com erro F08",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.4,
+      "crop_ms": 0.0,
+      "wall_ms": 34.1,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS2/31",
+        "=SS5/20",
+        "=SS5/25"
+      ]
+    },
+    {
+      "id": 17,
+      "cat": "2_SEW_Servodrives",
+      "q": "Erro F11 sobretemperatura no servodrive SEW",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 29.5,
+      "crop_ms": 0.0,
+      "wall_ms": 30.2,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/17",
+        "=ALG/17.a",
+        "=SS3/3.a"
+      ]
+    },
+    {
+      "id": 18,
+      "cat": "2_SEW_Servodrives",
+      "q": "O eixo X do gravador deu erro F14 de encoder",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 31.7,
+      "crop_ms": 0.0,
+      "wall_ms": 32.5,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 3,
+        "crops": 0
+      },
+      "top_pages": [
+        "=PN/9",
+        "=PN/10",
+        "=PN/11"
+      ]
+    },
+    {
+      "id": 19,
+      "cat": "2_SEW_Servodrives",
+      "q": "Servodrive SEW mostra erro F28 timeout PROFINET",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.1,
+      "crop_ms": 0.0,
+      "wall_ms": 30.7,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 2,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=UESI/100",
+        "=UESI/102",
+        "=UESI/102.a"
+      ]
+    },
+    {
+      "id": 20,
+      "cat": "2_SEW_Servodrives",
+      "q": "Display do servodrive SEW está mostrando U e não habilita movimento (STO ativo)",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 29.8,
+      "crop_ms": 0.0,
+      "wall_ms": 30.4,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS3/3.a",
+        "=SS5/3.a",
+        "=SS2/3"
+      ]
+    },
+    {
+      "id": 21,
+      "cat": "3_Esteiras_3RM1",
+      "q": "O transportador para ao fim de 5 segundos e aparece o erro F023",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 36.3,
+      "crop_ms": 557.9,
+      "wall_ms": 595.1,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 2,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 0,
+        "crops": 1
+      },
+      "top_pages": [
+        "=ALG/80",
+        "=SS2/80",
+        "=SS3/25"
+      ]
+    },
+    {
+      "id": 22,
+      "cat": "3_Esteiras_3RM1",
+      "q": "A partida de motor 3RM1 da esteira acendeu LED OVERLOAD vermelho",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.3,
+      "crop_ms": 0.0,
+      "wall_ms": 34.1,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 3,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/80",
+        "=ALG/81",
+        "=SS2/80"
+      ]
+    },
+    {
+      "id": 23,
+      "cat": "3_Esteiras_3RM1",
+      "q": "Qual contato do relé de falha da partida Siemens 3RM1 abre em avaria?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.6,
+      "crop_ms": 0.0,
+      "wall_ms": 34.3,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 3,
+        "links": 10,
+        "oem": 3,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/80",
+        "=ZUF/9.a",
+        "=ZUF/88"
+      ]
+    },
+    {
+      "id": 24,
+      "cat": "3_Esteiras_3RM1",
+      "q": "A esteira de saída Austragbaender no quadro SS2 não liga",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 37.2,
+      "crop_ms": 0.0,
+      "wall_ms": 38.0,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 0,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS2/80",
+        "=UESI/20",
+        "=UESI/21"
+      ]
+    },
+    {
+      "id": 25,
+      "cat": "3_Esteiras_3RM1",
+      "q": "Esteira do gravador em =SS5/80 parou por proteção de motor",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 38.1,
+      "crop_ms": 569.0,
+      "wall_ms": 608.2,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 3,
+        "crops": 1
+      },
+      "top_pages": [
+        "=SS5/80",
+        "=SS5/8",
+        "=ALG/80"
+      ]
+    },
+    {
+      "id": 26,
+      "cat": "3_Esteiras_3RM1",
+      "q": "Transportador da alimentação de tubos =ZUF/80 não parte",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 35.1,
+      "crop_ms": 0.0,
+      "wall_ms": 35.9,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 0,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ZUF/80",
+        "=SS3/25",
+        "=SS3/26"
+      ]
+    },
+    {
+      "id": 27,
+      "cat": "3_Esteiras_3RM1",
+      "q": "Esteira de alimentação de manta =ZUF/85 desarmou",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 32.6,
+      "crop_ms": 0.0,
+      "wall_ms": 33.4,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 1,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ZUF/85",
+        "=SS3/25",
+        "=SS3/26"
+      ]
+    },
+    {
+      "id": 28,
+      "cat": "3_Esteiras_3RM1",
+      "q": "Esteira de peças reprovadas NIO no quadro SS5 não detecta peça",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 32.1,
+      "crop_ms": 0.0,
+      "wall_ms": 32.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 0,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS5/191",
+        "=SS5/80",
+        "=SS2/127"
+      ]
+    },
+    {
+      "id": 29,
+      "cat": "3_Esteiras_3RM1",
+      "q": "Motorstarter 3RM1 está com LED FAILURE piscando na esteira de entrada",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 31.7,
+      "crop_ms": 0.0,
+      "wall_ms": 32.4,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 0,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/80",
+        "=SS2/80",
+        "=SS3/25"
+      ]
+    },
+    {
+      "id": 30,
+      "cat": "3_Esteiras_3RM1",
+      "q": "Onde verifico o monitoramento de proteção de motor Motorschutzkontrolle no quadro SS3?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.6,
+      "crop_ms": 0.0,
+      "wall_ms": 34.2,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS3/8",
+        "=SS2/8",
+        "=SS5/8"
+      ]
+    },
+    {
+      "id": 31,
+      "cat": "4_CLP_PROFINET_IO",
+      "q": "LED BF piscando vermelho no CLP Siemens indicando falha PROFINET",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.9,
+      "crop_ms": 331.4,
+      "wall_ms": 363.3,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 1
+      },
+      "top_pages": [
+        "=UESI/100",
+        "=UESI/102",
+        "=UESI/102.a"
+      ]
+    },
+    {
+      "id": 32,
+      "cat": "4_CLP_PROFINET_IO",
+      "q": "Cartão Failsafe do CLP Siemens está com LED SF aceso em falha de sistema",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 31.6,
+      "crop_ms": 0.0,
+      "wall_ms": 32.3,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS1/70",
+        "=SS1/60",
+        "=UESI/100"
+      ]
+    },
+    {
+      "id": 33,
+      "cat": "4_CLP_PROFINET_IO",
+      "q": "O que está ligado na entrada digital E2.0 do CLP?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.3,
+      "crop_ms": 0.0,
+      "wall_ms": 30.9,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 7,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=UESI/1",
+        "=SS1/80",
+        "=SS1/79"
+      ]
+    },
+    {
+      "id": 34,
+      "cat": "4_CLP_PROFINET_IO",
+      "q": "Qual sensor aciona a entrada E2.1 do CLP?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 24.6,
+      "crop_ms": 0.0,
+      "wall_ms": 25.4,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 7,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=UESI/1",
+        "=SS1/80",
+        "=UESI/51"
+      ]
+    },
+    {
+      "id": 35,
+      "cat": "4_CLP_PROFINET_IO",
+      "q": "A entrada E2.2 do CLP não acende quando aperto o botão amarelo da porta T1",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.3,
+      "crop_ms": 578.6,
+      "wall_ms": 609.9,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 1
+      },
+      "top_pages": [
+        "=UESI/1",
+        "=SS1/80",
+        "=ABS/41"
+      ]
+    },
+    {
+      "id": 36,
+      "cat": "4_CLP_PROFINET_IO",
+      "q": "Qual componente envia sinal para a entrada digital E180.0?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 29.1,
+      "crop_ms": 0.0,
+      "wall_ms": 29.8,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=UESI/55",
+        "=SS5/180",
+        "=SS1/79"
+      ]
+    },
+    {
+      "id": 37,
+      "cat": "4_CLP_PROFINET_IO",
+      "q": "Onde fica a alimentação 24VDC do CLP principal e dos cartões no quadro SS1?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 29.0,
+      "crop_ms": 0.0,
+      "wall_ms": 29.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS1/4.a",
+        "=SS1/5",
+        "=SS3/3"
+      ]
+    },
+    {
+      "id": 38,
+      "cat": "4_CLP_PROFINET_IO",
+      "q": "Preciso ver o diagrama da rede PROFINET interna do quadro SS2",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 31.4,
+      "crop_ms": 0.0,
+      "wall_ms": 32.3,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=UESI/102",
+        "=UESI/102.a",
+        "=SS2/4"
+      ]
+    },
+    {
+      "id": 39,
+      "cat": "4_CLP_PROFINET_IO",
+      "q": "Falha de comunicação com estação remota ET 200 no quadro SS3",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 31.1,
+      "crop_ms": 0.0,
+      "wall_ms": 31.7,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=UESI/30",
+        "=UESI/35",
+        "=UESI/103"
+      ]
+    },
+    {
+      "id": 40,
+      "cat": "4_CLP_PROFINET_IO",
+      "q": "Falta 24VDC nos fusíveis de distribuição do quadro SS1",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 35.2,
+      "crop_ms": 0.0,
+      "wall_ms": 35.8,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS1/4.a",
+        "=SS1/5",
+        "=SS3/3"
+      ]
+    },
+    {
+      "id": 41,
+      "cat": "5_Pneumatica",
+      "q": "Sem tensão 24V na alimentação das ilhas de válvulas 1, 2 e 3",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 28.6,
+      "crop_ms": 554.6,
+      "wall_ms": 584.2,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 1
+      },
+      "top_pages": [
+        "=PN/0",
+        "=ALG/80",
+        "=SS2/80"
+      ]
+    },
+    {
+      "id": 42,
+      "cat": "5_Pneumatica",
+      "q": "Baixa pressão de ar comprimido na unidade de conservação principal",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 32.3,
+      "crop_ms": 0.0,
+      "wall_ms": 33.1,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 5,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=PN/1",
+        "=ZUF+PN/1",
+        "=ABS+PN/1"
+      ]
+    },
+    {
+      "id": 43,
+      "cat": "5_Pneumatica",
+      "q": "A válvula individual da porta elevatória Hubtuer não aciona",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 32.2,
+      "crop_ms": 0.0,
+      "wall_ms": 33.0,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=PN/2",
+        "=SS1/14",
+        "=SS1/49"
+      ]
+    },
+    {
+      "id": 44,
+      "cat": "5_Pneumatica",
+      "q": "Falta ar comprimido na alimentação do gravador Beschrifter",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.8,
+      "crop_ms": 0.0,
+      "wall_ms": 31.5,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=PN/3",
+        "=ALG/80",
+        "=SS2/80"
+      ]
+    },
+    {
+      "id": 45,
+      "cat": "5_Pneumatica",
+      "q": "O sensor =SS5-190BD1V do gravador 1 não confirma peça fixada",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 78.0,
+      "crop_ms": 644.3,
+      "wall_ms": 723.3,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 1
+      },
+      "top_pages": [
+        "=PN/10",
+        "=SS5/190",
+        "=UESI/55"
+      ]
+    },
+    {
+      "id": 46,
+      "cat": "5_Pneumatica",
+      "q": "O cilindro 10A1 e a válvula 10Y1 na ilha 1 do gravador não avançam",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 135.1,
+      "crop_ms": 0.0,
+      "wall_ms": 135.9,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 5,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS2/10",
+        "=SS2/400",
+        "=UESI/102"
+      ]
+    },
+    {
+      "id": 47,
+      "cat": "5_Pneumatica",
+      "q": "O sensor =SS5-180BE0R não indica prato de fixação aberto no gravador 1",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 78.2,
+      "crop_ms": 0.0,
+      "wall_ms": 79.0,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=PN/10",
+        "=SS5/180",
+        "=UESI/55"
+      ]
+    },
+    {
+      "id": 48,
+      "cat": "5_Pneumatica",
+      "q": "Cilindro de fixar manta 20A7 e válvula 20Y7 na ilha de válvulas 2 não atuam",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 181.5,
+      "crop_ms": 0.0,
+      "wall_ms": 182.2,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=PN/20",
+        "=SS1/1103",
+        "=PN/1001"
+      ]
+    },
+    {
+      "id": 49,
+      "cat": "5_Pneumatica",
+      "q": "Problema pneumático na ilha de válvulas 3 das ferramentas",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 28.6,
+      "crop_ms": 0.0,
+      "wall_ms": 29.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=PN/1",
+        "=PN/3",
+        "=PN/29"
+      ]
+    },
+    {
+      "id": 50,
+      "cat": "5_Pneumatica",
+      "q": "Ilha de válvulas da estação de alimentação =ZUF+PN/9 sem ar de comando",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 31.2,
+      "crop_ms": 0.0,
+      "wall_ms": 31.8,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ZUF+PN/9",
+        "=SS3/25",
+        "=SS3/26"
+      ]
+    },
+    {
+      "id": 51,
+      "cat": "6_Seguranca_MGB",
+      "q": "A porta de segurança T1 Euchner MGB não libera e indica falha em E2.1",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.9,
+      "crop_ms": 580.4,
+      "wall_ms": 615.3,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 1
+      },
+      "top_pages": [
+        "=UESI/1",
+        "=SS1/80",
+        "=SS1/16"
+      ]
+    },
+    {
+      "id": 52,
+      "cat": "6_Seguranca_MGB",
+      "q": "Onde estão os bornes das portas de segurança MGB no esquema elétrico?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.8,
+      "crop_ms": 0.0,
+      "wall_ms": 34.5,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS1/40",
+        "=SS1/16",
+        "=SS1/11"
+      ]
+    },
+    {
+      "id": 53,
+      "cat": "6_Seguranca_MGB",
+      "q": "A chave seletora das portas de segurança MGB não permite rearme",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.3,
+      "crop_ms": 0.0,
+      "wall_ms": 34.0,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 2,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS1/16",
+        "=SS1/40",
+        "=SS1/11"
+      ]
+    },
+    {
+      "id": 54,
+      "cat": "6_Seguranca_MGB",
+      "q": "Como configurar os DIP-switches da chave de porta Euchner MGB?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 32.9,
+      "crop_ms": 0.0,
+      "wall_ms": 33.5,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS1/16",
+        "=SS1/40",
+        "=SS1/11"
+      ]
+    },
+    {
+      "id": 55,
+      "cat": "6_Seguranca_MGB",
+      "q": "O circuito de parada de emergência Not-Halt no quadro SS1 não rearma",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 34.3,
+      "crop_ms": 351.8,
+      "wall_ms": 387.3,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 1
+      },
+      "top_pages": [
+        "=SS1/10",
+        "=SS1/18",
+        "=SS1/15"
+      ]
+    },
+    {
+      "id": 56,
+      "cat": "6_Seguranca_MGB",
+      "q": "Botoeira de emergência da estação de carga e descarga acionada",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.4,
+      "crop_ms": 0.0,
+      "wall_ms": 34.1,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=RO/2",
+        "=RO/3",
+        "=SS1/10"
+      ]
+    },
+    {
+      "id": 57,
+      "cat": "6_Seguranca_MGB",
+      "q": "O scanner laser de segurança 1 e 2 está bloqueando a máquina",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 35.1,
+      "crop_ms": 0.0,
+      "wall_ms": 35.8,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS1/39",
+        "=SS2/13",
+        "=SS5/13"
+      ]
+    },
+    {
+      "id": 58,
+      "cat": "6_Seguranca_MGB",
+      "q": "Relé de segurança das portas elevatórias Hubtueren em =SS1/14 não atraca",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 38.7,
+      "crop_ms": 0.0,
+      "wall_ms": 39.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS1/14",
+        "=SS1/49",
+        "=PN/2"
+      ]
+    },
+    {
+      "id": 59,
+      "cat": "6_Seguranca_MGB",
+      "q": "Troca de sinal de emergência Not-Halt com a estação de alimentação ZUF falhou",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 35.0,
+      "crop_ms": 0.0,
+      "wall_ms": 35.7,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ZUF/38",
+        "=ZUF/70",
+        "=SS3/25"
+      ]
+    },
+    {
+      "id": 60,
+      "cat": "6_Seguranca_MGB",
+      "q": "As ilhas de válvulas e reguladores desligaram pelo circuito de segurança =SS1/17",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 34.8,
+      "crop_ms": 0.0,
+      "wall_ms": 35.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS1/17",
+        "=ZUF+PN/1",
+        "=ZUF+PN/3"
+      ]
+    },
+    {
+      "id": 61,
+      "cat": "7_Climatizador_Rittal",
+      "q": "O display do climatizador Rittal mostra código A1",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 34.6,
+      "crop_ms": 573.3,
+      "wall_ms": 609.1,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 1
+      },
+      "top_pages": [
+        "=ALG/16",
+        "=SS5/2",
+        "=SS1/2"
+      ]
+    },
+    {
+      "id": 62,
+      "cat": "7_Climatizador_Rittal",
+      "q": "O climatizador do painel elétrico SS2 mostrou erro A2 no display",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 35.9,
+      "crop_ms": 0.0,
+      "wall_ms": 36.7,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/16",
+        "=SS2/2",
+        "=SS5/2"
+      ]
+    },
+    {
+      "id": 63,
+      "cat": "7_Climatizador_Rittal",
+      "q": "Climatizador Rittal exibindo alarme A3 de filtro",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 22.9,
+      "crop_ms": 0.0,
+      "wall_ms": 23.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/16",
+        "=SS5/2",
+        "=SS1/2"
+      ]
+    },
+    {
+      "id": 64,
+      "cat": "7_Climatizador_Rittal",
+      "q": "Ar-condicionado do painel com código A5 de congelamento",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.8,
+      "crop_ms": 0.0,
+      "wall_ms": 31.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/16",
+        "=SS5/2",
+        "=SS1/2"
+      ]
+    },
+    {
+      "id": 65,
+      "cat": "7_Climatizador_Rittal",
+      "q": "Erro A6 de alta pressão no compressor do climatizador Rittal",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 29.1,
+      "crop_ms": 580.3,
+      "wall_ms": 610.5,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 1
+      },
+      "top_pages": [
+        "=ALG/16",
+        "=SS5/2",
+        "=SS1/2"
+      ]
+    },
+    {
+      "id": 66,
+      "cat": "7_Climatizador_Rittal",
+      "q": "Alarme A8 nível de condensado no ar-condicionado do painel",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 22.8,
+      "crop_ms": 0.0,
+      "wall_ms": 23.4,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/16",
+        "=SS5/2",
+        "=SS1/2"
+      ]
+    },
+    {
+      "id": 67,
+      "cat": "7_Climatizador_Rittal",
+      "q": "Ventilador interno do climatizador Rittal em falha código A13",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.8,
+      "crop_ms": 0.0,
+      "wall_ms": 31.5,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/16",
+        "=SS5/2",
+        "=SS1/2"
+      ]
+    },
+    {
+      "id": 68,
+      "cat": "7_Climatizador_Rittal",
+      "q": "Climatizador Rittal apresentou erro A15 sobrecarga do compressor",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 34.5,
+      "crop_ms": 0.0,
+      "wall_ms": 35.4,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/16",
+        "=SS5/2",
+        "=SS1/2"
+      ]
+    },
+    {
+      "id": 69,
+      "cat": "7_Climatizador_Rittal",
+      "q": "Código A16 falha de tensão no climatizador do quadro SS5",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 36.0,
+      "crop_ms": 0.0,
+      "wall_ms": 36.8,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS5/2",
+        "=ALG/16",
+        "=UESI/50"
+      ]
+    },
+    {
+      "id": 70,
+      "cat": "7_Climatizador_Rittal",
+      "q": "Como fazer inspeção e manutenção preventiva do climatizador Rittal SK 3383?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.7,
+      "crop_ms": 0.0,
+      "wall_ms": 34.5,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/16",
+        "=SS5/2",
+        "=SS1/2"
+      ]
+    },
+    {
+      "id": 71,
+      "cat": "8_Perifericos_OEM",
+      "q": "Falha no software LDM-Makro do gravador Borries SOB-LDM20.0",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 19.6,
+      "crop_ms": 519.3,
+      "wall_ms": 540.4,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 0,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 1
+      },
+      "top_pages": [
+        "=PN/9",
+        "=PN/10",
+        "=PN/11"
+      ]
+    },
+    {
+      "id": 72,
+      "cat": "8_Perifericos_OEM",
+      "q": "O eixo Y de ajuste do gravador 1 em =SS5/21 não movimenta",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 35.2,
+      "crop_ms": 0.0,
+      "wall_ms": 35.8,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 3,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS5/21",
+        "=PN/9",
+        "=PN/10"
+      ]
+    },
+    {
+      "id": 73,
+      "cat": "8_Perifericos_OEM",
+      "q": "A balança e medição de força Flintec FT-10 não estabiliza a leitura",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 15.1,
+      "crop_ms": 0.0,
+      "wall_ms": 15.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 0,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS2/105",
+        "=SS5/13",
+        "=UESI/102.a"
+      ]
+    },
+    {
+      "id": 74,
+      "cat": "8_Perifericos_OEM",
+      "q": "Onde fica ligado eletricamente o módulo de força Flintec no esquema?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 31.8,
+      "crop_ms": 0.0,
+      "wall_ms": 32.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 5,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS2/105",
+        "=UESI/51",
+        "=UESI/50"
+      ]
+    },
+    {
+      "id": 75,
+      "cat": "8_Perifericos_OEM",
+      "q": "Como calibrar ou configurar o indicador de processo Flintec FT-10?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.1,
+      "crop_ms": 575.9,
+      "wall_ms": 607.0,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 2,
+        "links": 10,
+        "oem": 4,
+        "crops": 1
+      },
+      "top_pages": [
+        "=SS2/105",
+        "=UESI/102.a",
+        "=PN/21"
+      ]
+    },
+    {
+      "id": 76,
+      "cat": "8_Perifericos_OEM",
+      "q": "O scanner MicroHAWK ID-40 não consegue ler o código DataMatrix da peça",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 26.1,
+      "crop_ms": 0.0,
+      "wall_ms": 26.8,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS1/39",
+        "=SS2/13",
+        "=SS5/13"
+      ]
+    },
+    {
+      "id": 77,
+      "cat": "8_Perifericos_OEM",
+      "q": "Quais são as especificações elétricas e de comunicação serial do scanner ID40?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 32.8,
+      "crop_ms": 0.0,
+      "wall_ms": 33.3,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS1/39",
+        "=SS2/13",
+        "=SS5/13"
+      ]
+    },
+    {
+      "id": 78,
+      "cat": "8_Perifericos_OEM",
+      "q": "O acionamento do eixo Z do scanner em =SS5/35 travou",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 34.9,
+      "crop_ms": 0.0,
+      "wall_ms": 35.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS5/35",
+        "=SS5/13",
+        "=SS1/39"
+      ]
+    },
+    {
+      "id": 79,
+      "cat": "8_Perifericos_OEM",
+      "q": "Onde encontro instruções de operação em modo setup da máquina RC1-50P?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 25.3,
+      "crop_ms": 0.0,
+      "wall_ms": 25.9,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 0,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 3,
+        "crops": 0
+      },
+      "top_pages": [
+        "=PN/19",
+        "=PN/20",
+        "=PN/21"
+      ]
+    },
+    {
+      "id": 80,
+      "cat": "8_Perifericos_OEM",
+      "q": "Qual o procedimento geral de troubleshooting de distúrbios no manual da RC1-50P?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 25.0,
+      "crop_ms": 0.0,
+      "wall_ms": 25.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 0,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 3,
+        "crops": 0
+      },
+      "top_pages": [
+        "=PN/19",
+        "=PN/20",
+        "=PN/21"
+      ]
+    },
+    {
+      "id": 81,
+      "cat": "9_Bornes_BOM_XRef",
+      "q": "Quais conexões passam pela régua de bornes =RO+RC11-3X1.1?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 51.0,
+      "crop_ms": 619.9,
+      "wall_ms": 672.1,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 1
+      },
+      "top_pages": [
+        "=RO/3",
+        "=RO/2",
+        "=RO/1001"
+      ]
+    },
+    {
+      "id": 82,
+      "cat": "9_Bornes_BOM_XRef",
+      "q": "Preciso ver a régua de bornes de sinais do quadro SS2 em =SS2/100",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 36.5,
+      "crop_ms": 0.0,
+      "wall_ms": 37.2,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS2/100",
+        "=SS2/4",
+        "=SS2/7"
+      ]
+    },
+    {
+      "id": 83,
+      "cat": "9_Bornes_BOM_XRef",
+      "q": "Onde está a régua de bornes de sinais do quadro SS5?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 35.6,
+      "crop_ms": 0.0,
+      "wall_ms": 36.3,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS5/100",
+        "=UESI/50",
+        "=UESI/51"
+      ]
+    },
+    {
+      "id": 84,
+      "cat": "9_Bornes_BOM_XRef",
+      "q": "Qual a codificação dos conectores dos quadros elétricos em =ALG/13?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 39.7,
+      "crop_ms": 0.0,
+      "wall_ms": 40.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 0,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/13",
+        "=ALG/17",
+        "=ALG/14"
+      ]
+    },
+    {
+      "id": 85,
+      "cat": "9_Bornes_BOM_XRef",
+      "q": "Preciso ver a pinagem de fiação dos motores de servoeixos em =ALG/17",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 36.6,
+      "crop_ms": 565.4,
+      "wall_ms": 603.2,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 1
+      },
+      "top_pages": [
+        "=ALG/17",
+        "=ALG/17.a",
+        "=UESI/105"
+      ]
+    },
+    {
+      "id": 86,
+      "cat": "9_Bornes_BOM_XRef",
+      "q": "Qual a especificação do cartão 6ES7 323-1BL00-0AA0 no esquema?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 81.8,
+      "crop_ms": 0.0,
+      "wall_ms": 82.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "/2000.zo",
+        "=SS1/70",
+        "=SS1/400"
+      ]
+    },
+    {
+      "id": 87,
+      "cat": "9_Bornes_BOM_XRef",
+      "q": "Onde aparece o componente -20Q1 do acionamento do gravador 1?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 54.3,
+      "crop_ms": 0.0,
+      "wall_ms": 55.0,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 2,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 2,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS2/20",
+        "=SS2/8",
+        "=SS2/400"
+      ]
+    },
+    {
+      "id": 88,
+      "cat": "9_Bornes_BOM_XRef",
+      "q": "Quero rastrear a tag -10A0 da ilha de válvulas 1",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 39.8,
+      "crop_ms": 0.0,
+      "wall_ms": 40.5,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=RO/10",
+        "=UESI/103.a",
+        "=UESI/105"
+      ]
+    },
+    {
+      "id": 89,
+      "cat": "9_Bornes_BOM_XRef",
+      "q": "Onde fica o módulo IO-Link da garra servo do robô?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 34.8,
+      "crop_ms": 0.0,
+      "wall_ms": 35.5,
+      "counts": {
+        "dx200": 4,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 2,
+        "crops": 0
+      },
+      "top_pages": [
+        "=SS3/140",
+        "=PN/4",
+        "=PN/5"
+      ]
+    },
+    {
+      "id": 90,
+      "cat": "9_Bornes_BOM_XRef",
+      "q": "Onde fica a estação de descarga e parada de emergência de saída =ABS?",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.6,
+      "crop_ms": 0.0,
+      "wall_ms": 34.3,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=RO/2",
+        "=ABS/38",
+        "=ABS/70"
+      ]
+    },
+    {
+      "id": 91,
+      "cat": "10_Edge_Guardrail",
+      "q": "Apareceu o código de erro inexistente F999 na máquina",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 33.8,
+      "crop_ms": 551.8,
+      "wall_ms": 586.7,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 4,
+        "links": 10,
+        "oem": 4,
+        "crops": 1
+      },
+      "top_pages": [
+        "=SS5/13",
+        "=SS1/39",
+        "=SS2/13"
+      ]
+    },
+    {
+      "id": 92,
+      "cat": "10_Edge_Guardrail",
+      "q": "Alarme 9876 no robô DX200 (teste de código inexistente)",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 36.1,
+      "crop_ms": 0.0,
+      "wall_ms": 36.8,
+      "counts": {
+        "dx200": 4,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=RO/6",
+        "=RO/10",
+        "=RO/12"
+      ]
+    },
+    {
+      "id": 93,
+      "cat": "10_Edge_Guardrail",
+      "q": "O disjuntor fictício QF999 está desarmando toda hora",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.0,
+      "crop_ms": 0.0,
+      "wall_ms": 30.6,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 1,
+        "links": 10,
+        "oem": 5,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/80",
+        "=ABS/1",
+        "=ZUF/1"
+      ]
+    },
+    {
+      "id": 94,
+      "cat": "10_Edge_Guardrail",
+      "q": "O pistão do carimbador não desce e a tampa acústica não fecha",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 32.2,
+      "crop_ms": 0.0,
+      "wall_ms": 33.0,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 1,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=PN/9",
+        "=PN/10",
+        "=PN/11"
+      ]
+    },
+    {
+      "id": 95,
+      "cat": "10_Edge_Guardrail",
+      "q": "Deu pau no leitor de código de barras da estação de gravação",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 32.9,
+      "crop_ms": 331.9,
+      "wall_ms": 365.9,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 1
+      },
+      "top_pages": [
+        "=SS1/39",
+        "=SS2/13",
+        "=SS5/13"
+      ]
+    },
+    {
+      "id": 96,
+      "cat": "10_Edge_Guardrail",
+      "q": "O lubrifil principal tá sem pressão de ar na entrada da máquina",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 27.9,
+      "crop_ms": 0.0,
+      "wall_ms": 28.5,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 5,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=PN/1",
+        "=ZUF+PN/1",
+        "=ABS+PN/1"
+      ]
+    },
+    {
+      "id": 97,
+      "cat": "10_Edge_Guardrail",
+      "q": "A máquina inteira parou e o painel está muito quente",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.5,
+      "crop_ms": 0.0,
+      "wall_ms": 31.2,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/16",
+        "=SS5/2",
+        "=UESI/31"
+      ]
+    },
+    {
+      "id": 98,
+      "cat": "10_Edge_Guardrail",
+      "q": "Sim, o LED OVERLOAD do 3RM1 está aceso em vermelho e o motor está quente",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 32.8,
+      "crop_ms": 0.0,
+      "wall_ms": 33.4,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 2,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=ALG/80",
+        "=ALG/81",
+        "=SS1/18"
+      ]
+    },
+    {
+      "id": 99,
+      "cat": "10_Edge_Guardrail",
+      "q": "Medi 24V no pino 1 e 0V no pino 4 do pressostato",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 82.6,
+      "crop_ms": 0.0,
+      "wall_ms": 83.4,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 2,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=PN/10",
+        "=SS5/190",
+        "=UESI/55"
+      ]
+    },
+    {
+      "id": 100,
+      "cat": "10_Edge_Guardrail",
+      "q": "A porta está fechada mas o LED da entrada E2.1 continua aceso indicando falha",
+      "passed": true,
+      "reasons": [],
+      "db_ms": 30.8,
+      "crop_ms": 0.0,
+      "wall_ms": 31.7,
+      "counts": {
+        "dx200": 0,
+        "drive_plc": 3,
+        "eplan_pages": 4,
+        "io": 6,
+        "links": 10,
+        "oem": 4,
+        "crops": 0
+      },
+      "top_pages": [
+        "=UESI/1",
+        "=SS1/80",
+        "=SS1/16"
+      ]
+    }
+  ]
+}

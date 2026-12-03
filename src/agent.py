@@ -1,0 +1,469 @@
+"""Orquestrador Interativo de Diagnóstico Industrial (100% em Português).
+
+Suporta:
+- Google Gemini (google-genai) com streaming e leitura visual VLM dos recortes 300 DPI
+- OpenAI (gpt-4o-mini / gpt-4o) com streaming e leitura visual VLM
+- Modo Local Estruturado (sem API key) para testes imediatos e fallback determinístico
+"""
+
+from __future__ import annotations
+
+import base64
+import os
+import re
+from pathlib import Path
+from typing import Any, Dict, Generator, List, Optional
+
+from PIL import Image
+
+from src.config import SYSTEM_LANGUAGE_RULE
+from src.retriever import retrieve_context
+
+
+RE_EMERGENCY_LIFE_SAFETY = re.compile(
+    r"\b(pegando fogo|pegar fogo|em chamas|inc[eê]ndio|fuma[cç]a|explos[aã]o|explodiu|"
+    r"choque el[eé]trico|eletrocut|esmagamento|preso na m[aá]quina|acidente grave|queimando)\b",
+    re.I,
+)
+
+
+def _build_emergency_response_pt(query_pt: str) -> str:
+    """Resposta imediata de segurança de vida (determinística, 0 ms) para incêndio/fumaça/acidente grave."""
+    return (
+        "> **🚨 ALERTA CRÍTICO DE EMERGÊNCIA — SEGURANÇA DE VIDA EM PRIMEIRO LUGAR**\n"
+        "> **PARE IMEDIATAMENTE QUALQUER ATIVIDADE DE MANUTENÇÃO OU DIAGNÓSTICO.**\n"
+        "> 1. **Acione a Parada de Emergência (`EMERGENCY STOP` / `Not-Halt`) mais próxima** e, **somente se for seguro**, desligue a **Chave Geral (`EMERGENCY STOP main switch`)** para cortar a alimentação **400V AC**.\n"
+        "> 2. **Acione o alarme de incêndio, evacue a área imediatamente** e chame a **brigada de emergência / bombeiros** (`193` Brasil / `112` Portugal).\n"
+        "> 3. **NUNCA utilize água** em fogo na máquina ou painéis elétricos — risco fatal de choque elétrico (400V AC e barramento CC de alta tensão nos servodrives SEW MOVIDRIVE MDX61B). Combate inicial **apenas por brigadista treinado** com extintor de **CO₂** ou **Pó Químico Seco (Classe C)**.\n"
+        "> 4. **NÃO abra as portas dos painéis em chamas** (entrada de oxigênio intensifica o fogo, além do risco de arco elétrico e gases tóxicos).\n\n"
+        "### 1. Diagnóstico *(Somente após extinção total e liberação da Segurança/Brigada)*\n"
+        "- Ocorrência crítica reportada: *\"" + query_pt + "\"*.\n"
+        "- Em uma célula `RC1-50P-16001`, focos de fogo/fumaça geralmente decorrem de curto-circuito/mau contato em potência 400V AC (`=SS1/1`, `=SS2/1`, `=SS3/1`, `=SS5/1`, `=ZUF/1`), sobrecarga em resistores de frenagem/servodrives **SEW MOVIDRIVE MDX61B**, falha de climatização **Rittal** ou cabo esmagado.\n\n"
+        "### 2. Guia Prático de Ação Imediata e Pós-Emergência\n"
+        "1. **Agora:** evacuar a área, chamar brigada/bombeiros e isolar o perímetro.\n"
+        "2. **Se seguro e fora da zona de risco:** desligar a **Chave Geral (`EMERGENCY STOP main switch`)**, o disjuntor a montante no quadro geral do galpão e fechar o ar comprimido em `=PN/1`.\n"
+        "3. **Somente após liberação formal (LOTO obrigatório):** bloquear e etiquetar energia elétrica e pneumática, aguardar descarga do barramento CC dos drives (mín. 5–10 min, confirmar 0V), preservar evidências para perícia e **não tentar religar a máquina**.\n"
+        "- **Ações futuras (preventivas):** inspeção termográfica periódica nos quadros `=SS1..5` e `=ZUF`, reaperto preventivo de conexões de potência 400V e limpeza programada dos filtros dos climatizadores Rittal (`=ALG/16`).\n\n"
+        "### 3. Contexto Técnico (Pontos de Seccionamento e Emergência da `RC1-50P-16001`)\n"
+        "- **Alimentação 400V AC:** `=SS1/1` (p.171), `=SS2/1` (p.405), `=SS3/1` (p.620), `=SS5/1` (p.698), `=ZUF/1` (p.801).\n"
+        "- **Parada de Emergência (`Not-Halt` / `Not-Aus`):** `=SS1/10` (p.183), `=SS1/15` (p.187), `=SS1/18` (p.190), `=RO/3` (p.143), `=SS3/70` (p.642), `=ZUF/38` (p.830), `=ZUF/70` (p.836).\n"
+        "- **Corte Pneumático:** `=PN/1` (p.771 — Unidade de conservação de ar comprimido).\n\n"
+        "### 4. Rastreabilidade Obrigatória\n"
+        "- **Dokumentation RC1-50P 16 001_en.pdf** | Páginas PDF 2, 9 e 11 | Secções 1 e 4.1 (*Segurança ocupacional, planta de Parada de Emergência e Chave Geral*)\n"
+        "- **14-01E422737.pdf** | Páginas PDF 143, 171, 183, 190, 405, 620, 698, 771, 801, 830 | Folhas `=RO/3`, `=SS1/1`, `=SS1/10`, `=SS1/18`, `=SS2/1`, `=SS3/1`, `=SS5/1`, `=PN/1`, `=ZUF/1`, `=ZUF/38`\n\n"
+        "### 5. Próxima Pergunta *(Somente após a área estar 100% segura e liberada)*\n"
+        "- **Todos estão em segurança e a brigada/bombeiros já foi acionada?** Quando o incêndio estiver extinto e a máquina bloqueada (LOTO), informe em qual quadro/estação (`=SS1`, `=SS2`, `=SS3`, `=SS5`, `=ZUF`, `=ABS` ou `=RO`) ocorreu o foco para rastrearmos os circuitos afetados."
+    )
+
+
+SYSTEM_PROMPT_PT = f"""Você é um Engenheiro de Manutenção Industrial Sênior especialista na linha ROHRKAT-ANLAGE (máquina RC1-50P-16001 / VW 14-01E 422737, Kirschenhofer Maschinen GmbH).
+
+REGRA INVIOLÁVEL DE IDIOMA:
+{SYSTEM_LANGUAGE_RULE}
+- NUNCA responda em alemão ou inglês. Se um texto recuperado de manual/esquema estiver em alemão (ex.: "SPANNTELLER BESCHRIFTER 1 GEOEFFNET") ou inglês (ex.: "CPU COMMUNICATION ERROR"), traduza o significado para Português claro e técnico, mantendo intactas apenas as tags, códigos de alarme, endereços de E/S e identificadores de folhas EPLAN.
+
+REGRAS DE PRECISÃO E ZERO ALUCINAÇÃO:
+1. Baseie-se EXCLUSIVAMENTE nas evidências fornecidas no bloco [EVIDÊNCIAS RECUPERADAS] e nas imagens dos recortes EPLAN em 300 DPI (quando anexadas).
+2. NUNCA invente tags de disjuntores, relés, bornes, endereços de E/S ou páginas que não constem nas evidências. Se precisar perguntar sobre um componente, cite apenas tags reais presentes nas evidências (ou pergunte de forma genérica pelo componente indicado na folha real).
+3. Se um código de alarme informado pelo técnico NÃO existir literalmente na documentação carregada (ex.: um código específico da IHM/CLP ausente nos arquivos), declare isso com transparência em 1 frase e imediatamente conduza o diagnóstico pelo sintoma usando os circuitos e equipamentos reais da máquina (SEW MOVIDRIVE MDX61B, Siemens 3RM1, S7-300/1512SP, DX200, EPLAN).
+4. Se houver recortes de imagem 300 DPI anexados, inspecione visualmente contatos (NA/NF), pinos, cores de fios (BN/BU/BK/SW), válvulas (pórticos 1/2/3/4/5/12/14) e referências cruzadas, citando apenas o que for claramente legível.
+5. Se esta for uma resposta a uma pergunta interativa anterior (turno de acompanhamento), NÃO repita tudo do zero: atualize o diagnóstico descartando hipóteses já eliminadas pelo técnico, avance para o próximo passo prático e faça a próxima pergunta de afunilamento.
+6. CONFIRMAÇÃO OBRIGATÓRIA DO ERRO: NUNCA dê o diagnóstico como encerrado sem antes confirmar o cenário exato com o técnico. Em TODA resposta, faça perguntas objetivas na secção 5 para ter certeza absoluta do erro (ex.: qual estação/robô/porta específica, qual subcódigo aparece entre colchetes no alarme, estado dos LEDs na chave/módulo/inversor, ou se há outra mensagem simultânea no IHM).
+
+FORMATO OBRIGATÓRIO DA RESPOSTA (use exatamente estas 5 secções em Markdown, em Português):
+
+### 1. Diagnóstico
+- Liste as possíveis causas mais prováveis (ordenadas por probabilidade) e o que verificar de imediato.
+
+### 2. Guia Prático de Troubleshooting e Ações Futuras
+- **Sequência recomendada:** passos numerados do mais rápido/seguro (LEDs, disjuntores, manômetro, IHM) ao mais invasivo, incluindo alerta de segurança (LOTO / 400V / ar comprimido) quando aplicável.
+- **Soluções recomendadas:** correção direta para cada causa confirmada.
+- **Ações futuras (corretivas/preventivas):** recomendações práticas para evitar recorrência.
+
+### 3. Contexto Técnico (Esquemas, E/S e Componentes Relacionados)
+- Resuma a cadeia técnica real (componentes elétricos/pneumáticos, endereços CLP `=UESI`, bornes `KLEMMENPLAN`, referências cruzadas EPLAN e peças da BOM). Se leu algo direto da imagem 300 DPI (cores de fio, pinos, contatos NA/NF), destaque aqui.
+
+### 4. Rastreabilidade Obrigatória
+- Liste explicitamente cada fonte usada no formato: `- **Documento** | Página PDF X | Secção/Folha EPLAN Y`.
+
+### 5. Próxima Pergunta para Conduzir o Diagnóstico
+- Faça **1 ou 2 perguntas curtas e objetivas** ao técnico (ex.: estado de LED, tensão 24VDC, disjuntor/tag real encontrada) para isolar a causa raiz na próxima interação.
+"""
+
+
+def format_evidence_for_llm(bundle: Dict[str, Any]) -> str:
+    """Compacta o pacote recuperado do SQLite em texto estruturado de alta densidade para o LLM."""
+    parts: List[str] = ["[EVIDÊNCIAS RECUPERADAS DO ACERVO OFICIAL RC1-50P-16001]"]
+
+    sig = bundle["signals"]
+    if sig.get("glossary_notes"):
+        parts.append("\n## Mapeamento Interno (De-Para Subsistemas)")
+        for n in sig["glossary_notes"]:
+            parts.append(f"- {n}")
+
+    if bundle["dx200_alarms"]:
+        parts.append("\n## Alarmes Robô Yaskawa DX200 (DX200_Alarm_List.pdf)")
+        for a in bundle["dx200_alarms"]:
+            sub = f" [{a['subcode']}]" if a.get("subcode") else ""
+            parts.append(
+                f"- Código `{a['code']}{sub}` — {a['title']} (Doc: {a['source_doc']}, Página PDF {a['pdf_page']})\n"
+                f"  Descrição (EN): {a['description'][:450]}\n"
+                f"  Solução (EN): {a['remedy'][:500]}"
+            )
+
+    if bundle["drive_plc_faults"]:
+        parts.append("\n## Catálogo de Falhas CLP / Servodrives SEW MDX61B / Motorstarter 3RM1 / Rittal")
+        for d in bundle["drive_plc_faults"]:
+            parts.append(
+                f"- Equipamento: {d['equipment']} | Código `{d['code']}` — {d['title_pt']}\n"
+                f"  Fonte: {d['source_doc']} | Secção: {d['source_section']} | Folhas EPLAN: {d['eplan_pages']}\n"
+                f"  Descrição: {d['description_pt']}\n"
+                f"  Procedimento:\n{d['remedy_pt']}"
+            )
+
+    if bundle["eplan_pages"]:
+        parts.append("\n## Folhas EPLAN Relevantes (14-01E422737.pdf, rev. 2022)")
+        for p in bundle["eplan_pages"]:
+            parts.append(
+                f"- Folha `{p['eplan_page_id']}` (PDF p.{p['pdf_page']}, tipo={p['page_type']}) — {p['title']}\n"
+                f"  Texto vetorial resumido: {p['snippet'][:650].replace(chr(10), ' | ')}"
+            )
+
+    if bundle["eplan_devices"]:
+        parts.append("\n## Dispositivos Confirmados na Árvore EPLAN (Betriebsmittelbaum)")
+        for d in bundle["eplan_devices"]:
+            parts.append(
+                f"- Tag `{d['full_tag']}` (BMK `{d['bmk']}`, tipo={d['rep_type']}) -> `{d['eplan_ref']}` (PDF p.{d['pdf_page']} — {d['title']})"
+            )
+
+    if bundle["eplan_plc_io"]:
+        parts.append("\n## Mapa de Entradas/Saídas do CLP (=UESI)")
+        for io in bundle["eplan_plc_io"]:
+            parts.append(
+                f"- Endereço `{io['io_address']}` | Quadro `{io['cabinet']}` | Módulo `{io['module_part']}` | "
+                f"Ref `{io['eplan_ref']}` | Pino `{io['device_pin']}` | Função (DE): {io['description_de']} "
+                f"(Doc: 14-01E422737.pdf, p.{io['pdf_page']}, folha {io['eplan_page_id']})"
+            )
+
+    if bundle["eplan_terminals"]:
+        parts.append("\n## Planos de Bornes (KLEMMENPLAN)")
+        for t in bundle["eplan_terminals"]:
+            parts.append(
+                f"- Régua `{t['terminal_strip']}` | Borne `{t['terminal_no']}` | De: `{t['target_left']}` <-> Para: `{t['target_right']}` "
+                f"| Cabo `{t['cable_name']}` | Ref `{t['eplan_ref']}` (PDF p.{t['pdf_page']}, {t['eplan_page_id']})"
+            )
+
+    if bundle["eplan_bom"]:
+        parts.append("\n## Lista de Peças / BOM (STUECKLISTE)")
+        for b in bundle["eplan_bom"]:
+            parts.append(
+                f"- Tag `{b['bmk']}` | Fabricante: {b['manufacturer']} | Código: `{b['part_number']}` | "
+                f"Descrição: {b['designation']} (PDF p.{b['pdf_page']}, {b['eplan_page_id']})"
+            )
+
+    if bundle["eplan_cross_links"]:
+        parts.append("\n## Referências Cruzadas Automáticas no Grafo EPLAN (Links com BBox)")
+        for lk in bundle["eplan_cross_links"][:8]:
+            parts.append(
+                f"- Origem `{lk['src_id']}` (PDF p.{lk['src_page']}) [{lk['src_label']}] ---> "
+                f"Destino `{lk['dst_id']}` (PDF p.{lk['dst_page']} — {lk['dst_title']})"
+            )
+
+    if bundle["oem_manuals"]:
+        parts.append("\n## Trechos dos Manuais OEM")
+        for m in bundle["oem_manuals"]:
+            sec = f" | Secção: {m['section_title']}" if m.get("section_title") else ""
+            parts.append(
+                f"- Doc: `{m['source_doc']}` ({m['manual_title_pt']}, idioma original {m['language']}) | "
+                f"Página PDF {m['pdf_page']}{sec}\n"
+                f"  Conteúdo: {m['content'][:700].replace(chr(10), ' ')}"
+            )
+
+    if bundle["crops"]:
+        parts.append("\n## Recortes Visuais em 300 DPI Gerados/Anexados")
+        for idx, c in enumerate(bundle["crops"], 1):
+            parts.append(
+                f"- Imagem #{idx}: `{c['source_doc']}` | Página PDF {c['pdf_page']} | Folha `{c['eplan_page_id']}` ({c['title']}) | Foco: `{c['focus_label']}`"
+            )
+
+    parts.append("\n## Tags e Páginas Verificadas (SÓ CITE O QUE CONSTA AQUI OU ACIMA)")
+    parts.append("Páginas: " + ", ".join(bundle["verified_pages"][:10]))
+    parts.append("Tags/Endereços: " + ", ".join(bundle["verified_tags"][:20]))
+
+    return "\n".join(parts)
+
+
+def _format_offline_fallback_pt(query_pt: str, bundle: Dict[str, Any]) -> str:
+    """Gera resposta estruturada 100% em Português sem depender de API externa (fallback instantâneo)."""
+    lines: List[str] = []
+    lines.append(
+        "> *Modo Local Estruturado ativo (sem chave de API LLM configurada — configure Gemini ou OpenAI na barra lateral para síntese conversacional completa e leitura visual por VLM).*\n"
+    )
+
+    # 1. Diagnóstico
+    lines.append("### 1. Diagnóstico")
+    if bundle["drive_plc_faults"]:
+        for d in bundle["drive_plc_faults"][:2]:
+            lines.append(f"- **{d['equipment']} — Código `{d['code']}` ({d['title_pt']}):** {d['description_pt']}")
+    if bundle["dx200_alarms"]:
+        for a in bundle["dx200_alarms"][:2]:
+            sub = f" [{a['subcode']}]" if a.get("subcode") else ""
+            lines.append(
+                f"- **Robô Yaskawa DX200 — Alarme `{a['code']}{sub}` (`{a['title']}`):** "
+                f"registo localizado na lista oficial do controlador DX200 (ver detalhes abaixo; ative a API para tradução automática completa do texto em inglês)."
+            )
+    if not bundle["drive_plc_faults"] and not bundle["dx200_alarms"]:
+        if bundle["signals"]["glossary_notes"]:
+            for note in bundle["signals"]["glossary_notes"][:2]:
+                lines.append(f"- **Subsistema identificado:** {note}")
+        else:
+            lines.append(
+                f"- Sintoma recebido: *\"{query_pt}\"*. Foram localizadas folhas EPLAN e/ou manuais potencialmente relacionados listados abaixo."
+            )
+
+    # 2. Guia Prático
+    lines.append("\n### 2. Guia Prático de Troubleshooting e Ações Futuras")
+    if bundle["drive_plc_faults"]:
+        lines.append("**Sequência recomendada (base técnica confirmada):**")
+        lines.append(bundle["drive_plc_faults"][0]["remedy_pt"])
+    elif bundle["dx200_alarms"]:
+        lines.append("**Procedimento oficial do controlador DX200 (pág. " + str(bundle["dx200_alarms"][0]["pdf_page"]) + "):**")
+        lines.append(bundle["dx200_alarms"][0]["remedy"][:700])
+    else:
+        lines.append(
+            "1. Confirmar presença de 24VDC e ausência de parada de emergência (`=SS1/10`) ou porta de segurança aberta (`=SS1/11`, `=SS1/40`).\n"
+            "2. Verificar LEDs das entradas/saídas correspondentes no quadro indicado no esquema EPLAN abaixo.\n"
+            "3. Inspecionar fisicamente os atuadores/sensores destacados nos recortes 300 DPI."
+        )
+    lines.append(
+        "\n- **Ações futuras (preventiva):** registrar a ocorrência no histórico da máquina `RC1-50P-16001`, revisar reaperto de bornes/conectores e inspecionar sensores/cabos sujeitos a movimento repetitivo."
+    )
+
+    # 3. Contexto Técnico
+    lines.append("\n### 3. Contexto Técnico (Esquemas, E/S e Componentes Relacionados)")
+    if bundle["eplan_plc_io"]:
+        lines.append("**Endereços de E/S do CLP (`=UESI`):**")
+        for io in bundle["eplan_plc_io"][:5]:
+            lines.append(
+                f"- `{io['io_address']}` (Quadro `{io['cabinet']}`) → Ref. `{io['eplan_ref']}` | Pino `{io['device_pin']}` | Função EPLAN: `{io['description_de']}`"
+            )
+    if bundle["eplan_cross_links"]:
+        lines.append("**Referências cruzadas no grafo EPLAN:**")
+        for lk in bundle["eplan_cross_links"][:5]:
+            lines.append(
+                f"- `{lk['src_id']}` (PDF p.{lk['src_page']}) [`{lk['src_label']}`] → **`{lk['dst_id']}`** (PDF p.{lk['dst_page']} — {lk['dst_title']})"
+            )
+    if bundle["eplan_terminals"]:
+        lines.append("**Bornes relacionados (`KLEMMENPLAN`):**")
+        for t in bundle["eplan_terminals"][:4]:
+            lines.append(
+                f"- Régua `{t['terminal_strip']}` borne `{t['terminal_no']}`: `{t['target_left']}` ↔ `{t['target_right']}` (ref. `{t['eplan_ref']}`)"
+            )
+    if not (bundle["eplan_plc_io"] or bundle["eplan_cross_links"] or bundle["eplan_terminals"]):
+        for p in bundle["eplan_pages"][:3]:
+            lines.append(f"- Folha EPLAN `{p['eplan_page_id']}` ({p['title']}) — PDF p.{p['pdf_page']}")
+
+    # 4. Rastreabilidade Obrigatória
+    lines.append("\n### 4. Rastreabilidade Obrigatória")
+    cited = set()
+    for d in bundle["drive_plc_faults"][:3]:
+        c = f"- **{d['source_doc']}** | Secção: `{d['source_section']}` | Folhas EPLAN: `{d['eplan_pages']}`"
+        if c not in cited:
+            lines.append(c)
+            cited.add(c)
+    for a in bundle["dx200_alarms"][:3]:
+        c = f"- **{a['source_doc']}** | Página PDF {a['pdf_page']} | Alarme `{a['code']}`"
+        if c not in cited:
+            lines.append(c)
+            cited.add(c)
+    for p in bundle["eplan_pages"][:4]:
+        c = f"- **14-01E422737.pdf** | Página PDF {p['pdf_page']} | Folha `{p['eplan_page_id']}` ({p['title']})"
+        if c not in cited:
+            lines.append(c)
+            cited.add(c)
+    for m in bundle["oem_manuals"][:3]:
+        sec = f" | Secção: {m['section_title']}" if m.get("section_title") else ""
+        c = f"- **{m['source_doc']}** | Página PDF {m['pdf_page']}{sec}"
+        if c not in cited:
+            lines.append(c)
+            cited.add(c)
+
+    # 5. Próxima Pergunta Interativa (sempre confirmar o erro exato)
+    lines.append("\n### 5. Próxima Pergunta para Conduzir o Diagnóstico")
+    if bundle["dx200_alarms"]:
+        a0 = bundle["dx200_alarms"][0]
+        lines.append(
+            f"- Para ter certeza absoluta do erro **`{a0['code']}`**: qual **subcódigo** aparece entre colchetes no console, em qual **robô** (`Robô 1` ou `Robô 2`) ocorreu e se a falha volta após desligar e religar (`OFF → ON`)?"
+        )
+    elif bundle["eplan_plc_io"]:
+        io0 = bundle["eplan_plc_io"][0]
+        lines.append(
+            f"- Para confirmar o ponto exato da falha: o LED do endereço **`{io0['io_address']}`** (referência `{io0['eplan_ref']}`, pino `{io0['device_pin']}`) muda de estado no cartão do quadro **`{io0['cabinet']}`**? Há mais algum alarme ou LED vermelho ativo nessa estação?"
+        )
+    elif bundle["drive_plc_faults"]:
+        eq = bundle["drive_plc_faults"][0]["equipment"]
+        lines.append(
+            f"- Para confirmar o erro: qual código/indicação exata aparece agora nos LEDs ou no visor do **`{eq}`**, em qual quadro ele está e o disjuntor de proteção encontra-se armado?"
+        )
+    else:
+        lines.append(
+            "- Para ter certeza absoluta do erro: qual é o código/texto exato exibido na IHM/display e em qual estação/quadro (`=SS1`, `=SS2`, `=SS3`, `=SS5`, `=ZUF`, `=ABS` ou `=RO`) a máquina parou?"
+        )
+
+    return "\n".join(lines)
+
+
+def stream_diagnosis(
+    query_pt: str,
+    history: List[Dict[str, str]],
+    provider: str = "auto",
+    api_key: Optional[str] = None,
+    model_name: Optional[str] = None,
+    use_visual_vlm: bool = True,
+    max_crops: int = 2,
+) -> tuple[Dict[str, Any], Generator[str, None, None]]:
+    """Executa a recuperação + devolve (bundle_de_evidências, gerador_streaming_em_português)."""
+    # Guardrail determinístico de segurança de vida (incêndio, fumaça, choque elétrico, acidente grave)
+    if RE_EMERGENCY_LIFE_SAFETY.search(query_pt):
+        emergency_bundle: Dict[str, Any] = {
+            "query_pt": query_pt,
+            "provider_used": "guardrail_emergencia",
+            "crops": [],
+            "eplan_plc_io": [],
+            "eplan_cross_links": [],
+            "oem_manuals": [
+                {"source_doc": "Dokumentation RC1-50P 16 001_en.pdf", "pdf_page": 9, "section_title": "4.1 EMERGENCY STOP e Main switch"}
+            ],
+            "timing_ms": {"db_search_ms": 0.1, "crop_render_ms": 0.0, "total_retrieval_ms": 0.1},
+        }
+        def _gen_emergency() -> Generator[str, None, None]:
+            yield _build_emergency_response_pt(query_pt)
+        return emergency_bundle, _gen_emergency()
+
+    # Se for turno de acompanhamento curto, enriquece a busca com a pergunta inicial do usuário
+    search_query = query_pt
+    if history:
+        first_user = next((m["content"] for m in history if m["role"] == "user"), "")
+        if first_user and len(query_pt) < 90:
+            search_query = f"{query_pt} | contexto anterior: {first_user[:140]}"
+
+    bundle = retrieve_context(
+        query_pt=search_query,
+        generate_crops=True,
+        max_crops=max_crops,
+    )
+    evidence_text = format_evidence_for_llm(bundle)
+
+    # Resolve provedor e chave API automaticamente
+    gemini_key = api_key if provider == "gemini" else (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
+    openai_key = api_key if provider == "openai" else os.getenv("OPENAI_API_KEY")
+
+    resolved = provider
+    if resolved == "auto":
+        if gemini_key:
+            resolved = "gemini"
+        elif openai_key:
+            resolved = "openai"
+        else:
+            resolved = "offline"
+
+    bundle["provider_used"] = resolved
+
+    if resolved == "gemini" and gemini_key:
+        def _gen_gemini() -> Generator[str, None, None]:
+            from google import genai
+            from google.genai import types
+
+            client = genai.Client(api_key=gemini_key)
+            mdl = model_name or "gemini-2.5-flash"
+
+            # Monta histórico resumido das últimas 6 mensagens
+            hist_text = ""
+            if history:
+                recent = history[-6:]
+                hist_lines = [
+                    f"{'Técnico' if m['role']=='user' else 'Assistente'}: {m['content'][:500]}"
+                    for m in recent
+                ]
+                hist_text = "\n[HISTÓRICO DA SESSÃO DE DIAGNÓSTICO]\n" + "\n".join(hist_lines) + "\n"
+
+            user_prompt = (
+                f"{hist_text}\n"
+                f"[MENSAGEM ATUAL DO TÉCNICO (em Português)]\n{query_pt}\n\n"
+                f"{evidence_text}\n\n"
+                "Responda EXCLUSIVAMENTE em Português seguindo exatamente as 5 secções obrigatórias."
+            )
+
+            contents: List[Any] = [user_prompt]
+            if use_visual_vlm and bundle["crops"]:
+                for c in bundle["crops"][:max_crops]:
+                    img_p = Path(c["image_path"])
+                    if img_p.exists():
+                        contents.append(Image.open(img_p))
+
+            stream = client.models.generate_content_stream(
+                model=mdl,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_PROMPT_PT,
+                    temperature=0.15,
+                ),
+            )
+            for chunk in stream:
+                if getattr(chunk, "text", None):
+                    yield chunk.text
+
+        return bundle, _gen_gemini()
+
+    if resolved == "openai" and openai_key:
+        def _gen_openai() -> Generator[str, None, None]:
+            from openai import OpenAI
+
+            client = OpenAI(api_key=openai_key)
+            mdl = model_name or ("gpt-4o" if use_visual_vlm else "gpt-4o-mini")
+
+            messages: List[Dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT_PT}]
+            for m in history[-6:]:
+                messages.append({"role": m["role"], "content": m["content"][:700]})
+
+            user_content: List[Dict[str, Any]] = [
+                {
+                    "type": "text",
+                    "text": (
+                        f"[MENSAGEM ATUAL DO TÉCNICO]\n{query_pt}\n\n"
+                        f"{evidence_text}\n\n"
+                        "Responda EXCLUSIVAMENTE em Português seguindo as 5 secções obrigatórias."
+                    ),
+                }
+            ]
+            if use_visual_vlm and bundle["crops"]:
+                for c in bundle["crops"][:max_crops]:
+                    img_p = Path(c["image_path"])
+                    if img_p.exists():
+                        b64 = base64.b64encode(img_p.read_bytes()).decode("ascii")
+                        user_content.append(
+                            {
+                                "type": "image_url",
+                                "image_url": {"url": f"data:image/png;base64,{b64}", "detail": "high"},
+                            }
+                        )
+
+            messages.append({"role": "user", "content": user_content})
+            stream = client.chat.completions.create(
+                model=mdl,
+                messages=messages,
+                temperature=0.15,
+                stream=True,
+            )
+            for chunk in stream:
+                delta = chunk.choices[0].delta.content if chunk.choices else None
+                if delta:
+                    yield delta
+
+        return bundle, _gen_openai()
+
+    # Fallback local determinístico (0 ms de espera, 100% em Português)
+    def _gen_offline() -> Generator[str, None, None]:
+        yield _format_offline_fallback_pt(query_pt, bundle)
+
+    return bundle, _gen_offline()
