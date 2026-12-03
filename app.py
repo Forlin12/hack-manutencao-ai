@@ -135,7 +135,7 @@ with st.sidebar:
                 f"- **Alarmes DX200:** {stats['dx200']:,}\n"
                 f"- **Falhas SEW/3RM1/S7/Rittal:** {stats['drive_plc']}\n"
                 f"- **Manuais OEM:** {stats['oem_chunks']:,} trechos\n"
-                f"- **Ordens de Serviço:** {stats['work_orders']:,} OS"
+                f"- **Ordens de Serviço:** {stats.get('work_orders', 0):,} OS"
             )
         else:
             st.error("Banco `data/maintenance.db` não encontrado.")
