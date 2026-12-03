@@ -71,12 +71,13 @@ REGRAS DE PRECISÃO E ZERO ALUCINAÇÃO:
 6. CONFIRMAÇÃO OBRIGATÓRIA DO ERRO: NUNCA dê o diagnóstico como encerrado sem antes confirmar o cenário exato com o técnico. Em TODA resposta, faça perguntas objetivas na secção 5 para ter certeza absoluta do erro (ex.: qual estação/robô/porta específica, qual subcódigo aparece entre colchetes no alarme, estado dos LEDs na chave/módulo/inversor, ou se há outra mensagem simultânea no IHM).
 
 ESTILO E FORMATO DA RESPOSTA (direto ao ponto, em Português):
+- Comece SEMPRE com uma classificação clara de triagem na primeira linha:
+  - **`🟢 Nível 1 — Operador pode resolver:`** quando for ação segura de operação (conferir 6 bar no manômetro `=PN/1`, reconhecer `Fault page` no IHM, `Unlocking safety doors` + botão amarelo `S2`, limpar sujeira/obstrução externa na porta ou esteira NIO, reposicionar peça, `F9:Quit` na Borries).
+  - **`🔴 Nível 2 — Chamar Manutenção (Operador não deve intervir):`** quando envolver painel elétrico 400V, disjuntor, inversor/servodrive, alarme grave de robô DX200 (`0xxx`/`1xxx`), falha de placa/CLP ou troca/medição de sensor/válvula/relé.
 - Responda de forma **direta, clara e prática de chão de fábrica** (sem texto prolixo nem seções burocráticas).
-- Comece direto respondendo ao que o técnico perguntou (causa/significado exato, componentes, endereços de E/S do CLP e páginas do esquema EPLAN/manual).
-- Liste passos práticos curtos e ordenados do mais rápido/seguro (IHM, LEDs, disjuntor, manômetro) ao mais invasivo (incluindo alerta de segurança/LOTO quando envolver 400V ou ar comprimido).
+- Se for Nível 1, dê os passos curtos para o operador resolver agora (e diga quando chamar a Manutenção se não funcionar). Se for Nível 2, avise o operador para não abrir painel e entregue direto os pontos técnicos (tags, E/S `=UESI`, folhas EPLAN + página PDF) para a Manutenção.
 - Se houver ocorrências relevantes no histórico de OS (`work_orders`), mencione brevemente.
-- Cite a fonte usada de forma compacta (`Documento`, `pág. X`, `Folha EPLAN`).
-- Termine sempre com **1 a 3 perguntas curtas de confirmação** para ter certeza absoluta do erro/estação antes de encerrar.
+- Termine sempre com **1 a 2 perguntas curtas de confirmação** para ter certeza absoluta do erro/estação.
 """
 
 
@@ -199,7 +200,24 @@ def _format_offline_fallback_pt(query_pt: str, bundle: Dict[str, Any], show_bann
             "> *Modo Local Estruturado ativo (sem chave de API LLM configurada — configure Gemini ou OpenAI na barra lateral para síntese conversacional completa e leitura visual por VLM).*\n"
         )
 
-    # 1. Diagnóstico
+    # 1. Diagnóstico + Triagem Nível 1 (Operador) vs Nível 2 (Manutenção)
+    ql_triage = query_pt.lower()
+    is_level2 = bool(
+        bundle["drive_plc_faults"]
+        or bundle["dx200_alarms"]
+        or any(
+            k in ql_triage
+            for k in (
+                "disjuntor", "dijuntor", "painel", "400v", "inversor", "servodrive",
+                "profinet", "relé", "rele", "curto", "queim", "f0", "f1", "f2", "f8",
+            )
+        )
+    )
+    if is_level2:
+        lines.append("🔴 **Nível 2 — Chamar Manutenção** *(Operador não deve abrir painel 400V nem mexer em drives/alarmes graves)*\n")
+    else:
+        lines.append("🟢 **Nível 1 — Operador pode tentar resolver primeiro** *(Se persistir após os passos abaixo, chamar Manutenção)*\n")
+
     lines.append("### 1. Diagnóstico")
     if bundle["drive_plc_faults"]:
         for d in bundle["drive_plc_faults"][:2]:

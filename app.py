@@ -12,7 +12,6 @@ import streamlit as st
 
 from src.agent import stream_diagnosis
 from src.config import CROPS_DIR, DB_PATH
-from src.decision_tree import OPERATOR_TREE
 from src.eplan_cropper import render_eplan_full_page
 
 load_dotenv()
@@ -69,172 +68,78 @@ if "messages" not in st.session_state:
     st.session_state.messages = []
 if "pending_prompt" not in st.session_state:
     st.session_state.pending_prompt = None
-if "tree_node" not in st.session_state:
-    st.session_state.tree_node = "root"
-if "tree_history" not in st.session_state:
-    st.session_state.tree_history = []
-if "app_mode" not in st.session_state:
-    st.session_state.app_mode = "🛠️ Triagem Rápida (Operador)"
 
 # =============================================================================
 # BARRA LATERAL (100% em Português)
 # =============================================================================
 with st.sidebar:
-    st.title("🔧 Diagnóstico IA")
-    st.caption("Linha **ROHRKAT-ANLAGE** (`RC1-50P-16001` / `14-01E422737`)")
+    st.title("🔧 RC1-50P-16001")
+    st.caption("Assistente de Manutenção")
 
-    st.divider()
-    st.subheader("Motor de IA")
-    provider_label = st.selectbox(
-        "Provedor de LLM / VLM",
-        options=[
-            "Automático (.env ou Modo Local)",
-            "Google Gemini (Recomendado — Rápido + Visual)",
-            "OpenAI (GPT-4o / GPT-4o-mini)",
-            "Modo Local Estruturado (Sem API Key)",
-        ],
-        index=0,
-    )
-    provider_map = {
-        "Automático (.env ou Modo Local)": "auto",
-        "Google Gemini (Recomendado — Rápido + Visual)": "gemini",
-        "OpenAI (GPT-4o / GPT-4o-mini)": "openai",
-        "Modo Local Estruturado (Sem API Key)": "offline",
-    }
-    provider = provider_map[provider_label]
-
-    api_key_input = ""
-    model_name = None
-    if provider == "gemini":
-        api_key_input = st.text_input(
-            "Chave API Gemini (`GEMINI_API_KEY`)",
-            value=os.getenv("GEMINI_API_KEY", ""),
-            type="password",
-            help="Obtida no Google AI Studio.",
-        )
-        model_name = st.selectbox(
-            "Modelo Gemini",
-            ["gemini-4-hydrogen", "gemini-3.5-flash", "gemini-3.5-flash-lite"],
-            index=0,
-        )
-    elif provider == "openai":
-        api_key_input = st.text_input(
-            "Chave API OpenAI (`OPENAI_API_KEY`)",
-            value=os.getenv("OPENAI_API_KEY", ""),
-            type="password",
-        )
-        model_name = st.selectbox("Modelo OpenAI", ["gpt-4o-mini", "gpt-4o"], index=0)
-
-    use_visual_vlm = st.toggle(
-        "Leitura Visual VLM nos recortes 300 DPI",
-        value=True,
-        help="Quando ligado, o modelo lê diretamente os contatos NA/NF, pinos e cores de fios nos recortes EPLAN.",
-    )
-    max_crops = st.slider("Máx. recortes EPLAN por resposta", 1, 3, 2)
-
-    st.divider()
-    st.subheader("Base Indexada (Offline)")
-    stats = get_db_stats()
-    if stats:
-        st.markdown(
-            f"- **EPLAN Mestre (2022):** {stats['eplan_pages']:,} folhas\n"
-            f"- **Links Cruzados (Grafo):** {stats['eplan_links']:,}\n"
-            f"- **Dispositivos / E-S CLP:** {stats['eplan_devices']:,} / {stats['eplan_io']:,}\n"
-            f"- **Alarmes Robô DX200:** {stats['dx200']:,}\n"
-            f"- **Falhas CLP / SEW / 3RM1 / Rittal:** {stats['drive_plc']}\n"
-            f"- **Trechos Manuais OEM:** {stats['oem_chunks']:,}"
-        )
-    else:
-        st.error("Banco `data/maintenance.db` não encontrado. Execute `ingest.py` e `ingest_phase2.py`.")
-
-    st.divider()
-    if st.button("🔄 Nova Sessão de Diagnóstico", use_container_width=True):
+    if st.button("🔄 Nova Conversa", use_container_width=True):
         st.session_state.messages = []
         st.session_state.pending_prompt = None
         st.rerun()
 
-# =============================================================================
-# CABEÇALHO E CENÁRIOS RÁPIDOS DE DEMONSTRAÇÃO
-# =============================================================================
-st.title("Assistente de Manutenção Industrial — RC1-50P-16001")
-st.caption(
-    "Triagem Nível 1 para Operador + Diagnóstico Técnico com Grafo EPLAN (`14-01E422737.pdf`). "
-    "Comunicação 100% em Português."
-)
+    with st.expander("⚙️ Motor de IA / Chave", expanded=False):
+        provider_label = st.selectbox(
+            "Provedor",
+            options=[
+                "Automático (.env ou Modo Local)",
+                "Google Gemini (Recomendado)",
+                "OpenAI (GPT-4o / GPT-4o-mini)",
+                "Modo Local Estruturado (Sem API Key)",
+            ],
+            index=0,
+        )
+        provider_map = {
+            "Automático (.env ou Modo Local)": "auto",
+            "Google Gemini (Recomendado)": "gemini",
+            "OpenAI (GPT-4o / GPT-4o-mini)": "openai",
+            "Modo Local Estruturado (Sem API Key)": "offline",
+        }
+        provider = provider_map[provider_label]
 
-app_mode = st.radio(
-    "Modo de Atendimento",
-    ["🛠️ Triagem Rápida (Operador)", "💬 Diagnóstico Técnico (IA)"],
-    horizontal=True,
-    key="app_mode",
-)
+        api_key_input = ""
+        model_name = None
+        if provider == "gemini":
+            api_key_input = st.text_input(
+                "Chave Gemini",
+                value=os.getenv("GEMINI_API_KEY", ""),
+                type="password",
+            )
+            model_name = st.selectbox(
+                "Modelo Gemini",
+                ["gemini-4-hydrogen", "gemini-3.5-flash", "gemini-3.5-flash-lite"],
+                index=0,
+            )
+        elif provider == "openai":
+            api_key_input = st.text_input(
+                "Chave OpenAI",
+                value=os.getenv("OPENAI_API_KEY", ""),
+                type="password",
+            )
+            model_name = st.selectbox("Modelo OpenAI", ["gpt-4o-mini", "gpt-4o"], index=0)
 
+        use_visual_vlm = st.toggle("Leitura visual EPLAN (VLM)", value=True)
+        max_crops = st.slider("Máx. anexos EPLAN", 1, 3, 2)
 
-def render_operator_tree() -> None:
-    """Árvore de decisão guiada para o operador resolver problemas simples com segurança."""
-    node_id = st.session_state.get("tree_node", "root")
-    node = OPERATOR_TREE.get(node_id, OPERATOR_TREE["root"])
-
-    nav_cols = st.columns([1, 1, 4])
-    with nav_cols[0]:
-        if st.session_state.tree_history and st.button("⬅️ Voltar", use_container_width=True):
-            st.session_state.tree_node = st.session_state.tree_history.pop()
-            st.rerun()
-    with nav_cols[1]:
-        if node_id != "root" and st.button("🔄 Reiniciar", use_container_width=True):
-            st.session_state.tree_node = "root"
-            st.session_state.tree_history = []
-            st.rerun()
-
-    st.subheader(node.title)
-    if node.question:
-        st.markdown(f"**{node.question}**")
-        for idx, opt in enumerate(node.options):
-            if st.button(opt.label, use_container_width=True, key=f"tree_{node.node_id}_{idx}"):
-                st.session_state.tree_history.append(node.node_id)
-                st.session_state.tree_node = opt.next_node_id
-                st.rerun()
-
-    if node.outcome_type:
-        if node.outcome_type == "operator_ok":
-            st.success("✅ **Procedimento seguro para o Operador:**")
+    with st.expander("🗄️ Base indexada", expanded=False):
+        stats = get_db_stats()
+        if stats:
+            st.caption(
+                f"EPLAN: {stats['eplan_pages']:,} folhas | "
+                f"DX200: {stats['dx200']:,} | "
+                f"OEM: {stats['oem_chunks']:,} trechos"
+            )
         else:
-            st.error("🚨 **Problema complexo ou elétrico — Escalar para a Manutenção:**")
+            st.error("Banco `data/maintenance.db` não encontrado.")
 
-        for i_step, step in enumerate(node.instructions, 1):
-            st.markdown(f"{i_step}. {step}")
-
-        if node.safety_note:
-            st.warning(f"⚠️ **Segurança:** {node.safety_note}")
-
-        st.divider()
-        esc_prompt = node.escalation_prompt or f"Ocorrência na triagem ({node.title}): não resolveu com o procedimento de operador."
-        if st.button("🚨 Não resolveu — Enviar para Diagnóstico Técnico (IA)", type="primary", use_container_width=True):
-            st.session_state.pending_prompt = esc_prompt
-            st.session_state.app_mode = "💬 Diagnóstico Técnico (IA)"
-            st.rerun()
-
-
-if app_mode == "🛠️ Triagem Rápida (Operador)":
-    render_operator_tree()
-    st.stop()
-
-if not st.session_state.messages:
-    st.markdown("**Exemplos rápidos para testar agora:**")
-    ex_cols = st.columns(3)
-    examples = [
-        ("🚚 Transportador / F023", "O transportador para ao fim de 5 segundos e aparece o erro F023"),
-        ("🤖 Robô DX200 (0116)", "O robô 1 parou com alarme 0116 no controlador DX200"),
-        ("⚙️ Servodrive SEW (F08)", "O servodrive da mesa giratória do gravador 1 travou com erro F08"),
-        ("💨 Pneumática Gravador", "O sensor =SS5-190BD1V do gravador 1 não confirma peça fixada"),
-        ("🚪 Porta Segurança MGB", "A porta de segurança T1 Euchner MGB não libera e indica falha em E2.1"),
-        ("❄️ Climatizador Rittal A2", "O climatizador do painel elétrico SS2 mostrou erro A2 no display"),
-    ]
-    for idx, (label, prompt_text) in enumerate(examples):
-        with ex_cols[idx % 3]:
-            if st.button(label, use_container_width=True, key=f"ex_{idx}"):
-                st.session_state.pending_prompt = prompt_text
-                st.rerun()
+# =============================================================================
+# CABEÇALHO MINIMALISTA
+# =============================================================================
+st.title("🔧 Assistente RC1-50P-16001")
+st.caption("Digite o problema da máquina. A IA informa a solução e se o **Operador resolve** ou se deve **chamar a Manutenção**.")
 
 
 def render_evidence_panel(bundle: dict, key_prefix: str = "cur") -> None:
