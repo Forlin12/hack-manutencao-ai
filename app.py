@@ -1,11 +1,13 @@
-"""Interface Web Streamlit (100% em Português) — Assistente de Diagnóstico Industrial RC1-50P-16001."""
+"""Interface Web Streamlit (100% em Português) — Assistente Industrial RC1-50P-16001."""
 
 from __future__ import annotations
 
+from contextlib import closing
 import os
+import sqlite3
 import time
 from pathlib import Path
-import sqlite3
+from typing import Generator
 
 from dotenv import load_dotenv
 import streamlit as st
@@ -17,28 +19,33 @@ from src.eplan_cropper import render_eplan_full_page
 load_dotenv()
 
 st.set_page_config(
-    page_title="Assistente de Manutenção IA — RC1-50P-16001",
+    page_title="Assistente RC1-50P-16001",
     page_icon="🔧",
-    layout="wide",
-    initial_sidebar_state="expanded",
+    layout="centered",
+    initial_sidebar_state="collapsed",
 )
 
-# Estilo limpo e industrial
+# Estilo minimalista industrial (compatível com tema claro e escuro)
 st.markdown(
     """
     <style>
-    .block-container { padding-top: 1.4rem; padding-bottom: 2rem; }
-    .metric-badge {
-        display: inline-block;
-        padding: 0.2rem 0.55rem;
-        border-radius: 0.4rem;
-        font-size: 0.8rem;
-        font-weight: 600;
-        background-color: #1e293b;
-        color: #e2e8f0;
-        margin-right: 0.4rem;
-        margin-bottom: 0.3rem;
+    .block-container {
+        max-width: 860px;
+        padding-top: 1.5rem;
+        padding-bottom: 2.5rem;
     }
+    .status-pill {
+        display: inline-block;
+        padding: 0.18rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        background: rgba(100, 116, 139, 0.18);
+        margin-right: 0.35rem;
+        margin-bottom: 0.25rem;
+    }
+    .status-online { color: #22c55e; }
+    .status-offline { color: #f59e0b; }
     </style>
     """,
     unsafe_allow_html=True,
@@ -49,69 +56,70 @@ st.markdown(
 def get_db_stats() -> dict:
     if not DB_PATH.exists():
         return {}
-    conn = sqlite3.connect(str(DB_PATH))
-    stats = {
-        "eplan_pages": conn.execute("SELECT count(*) FROM eplan_pages").fetchone()[0],
-        "eplan_links": conn.execute("SELECT count(*) FROM eplan_links").fetchone()[0],
-        "eplan_devices": conn.execute("SELECT count(*) FROM eplan_devices").fetchone()[0],
-        "eplan_io": conn.execute("SELECT count(*) FROM eplan_plc_io").fetchone()[0],
-        "dx200": conn.execute("SELECT count(*) FROM dx200_alarms").fetchone()[0],
-        "drive_plc": conn.execute("SELECT count(*) FROM drive_plc_faults").fetchone()[0],
-        "oem_chunks": conn.execute("SELECT count(*) FROM oem_chunks").fetchone()[0],
-        "work_orders": conn.execute("SELECT count(*) FROM work_orders").fetchone()[0],
-    }
-    conn.close()
-    return stats
+    with closing(sqlite3.connect(str(DB_PATH), timeout=10.0)) as conn:
+        has_wo = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_orders'"
+        ).fetchone()
+        return {
+            "eplan_pages": conn.execute("SELECT count(*) FROM eplan_pages").fetchone()[0],
+            "eplan_links": conn.execute("SELECT count(*) FROM eplan_links").fetchone()[0],
+            "eplan_devices": conn.execute("SELECT count(*) FROM eplan_devices").fetchone()[0],
+            "eplan_io": conn.execute("SELECT count(*) FROM eplan_plc_io").fetchone()[0],
+            "dx200": conn.execute("SELECT count(*) FROM dx200_alarms").fetchone()[0],
+            "drive_plc": conn.execute("SELECT count(*) FROM drive_plc_faults").fetchone()[0],
+            "oem_chunks": conn.execute("SELECT count(*) FROM oem_chunks").fetchone()[0],
+            "work_orders": conn.execute("SELECT count(*) FROM work_orders").fetchone()[0] if has_wo else 0,
+        }
 
 
 # Estado da sessão
 if "messages" not in st.session_state:
     st.session_state.messages = []
-if "pending_prompt" not in st.session_state:
-    st.session_state.pending_prompt = None
 
 # =============================================================================
-# BARRA LATERAL (100% em Português)
+# BARRA LATERAL MINIMALISTA
 # =============================================================================
 with st.sidebar:
     st.title("🔧 RC1-50P-16001")
-    st.caption("Assistente de Manutenção")
+    st.caption("ROHRKAT-ANLAGE · Assistente de Manutenção")
 
     if st.button("🔄 Nova Conversa", use_container_width=True):
         st.session_state.messages = []
-        st.session_state.pending_prompt = None
         st.rerun()
+
+    st.divider()
 
     with st.expander("⚙️ Motor de IA / Chave", expanded=False):
         provider_label = st.selectbox(
             "Provedor",
             options=[
                 "Automático (.env ou Modo Local)",
-                "Google Gemini (Recomendado)",
+                "Google Gemini",
                 "OpenAI (GPT-4o / GPT-4o-mini)",
-                "Modo Local Estruturado (Sem API Key)",
+                "Modo Local Estruturado (Offline)",
             ],
             index=0,
         )
         provider_map = {
             "Automático (.env ou Modo Local)": "auto",
-            "Google Gemini (Recomendado)": "gemini",
+            "Google Gemini": "gemini",
             "OpenAI (GPT-4o / GPT-4o-mini)": "openai",
-            "Modo Local Estruturado (Sem API Key)": "offline",
+            "Modo Local Estruturado (Offline)": "offline",
         }
         provider = provider_map[provider_label]
 
         api_key_input = ""
         model_name = None
-        if provider == "gemini":
-            api_key_input = st.text_input(
-                "Chave Gemini",
-                value=os.getenv("GEMINI_API_KEY", ""),
-                type="password",
-            )
+        if provider in ("auto", "gemini"):
+            if provider == "gemini":
+                api_key_input = st.text_input(
+                    "Chave Gemini",
+                    value=os.getenv("GEMINI_API_KEY", ""),
+                    type="password",
+                )
             model_name = st.selectbox(
                 "Modelo Gemini",
-                ["gemini-4-hydrogen", "gemini-3.5-flash", "gemini-3.5-flash-lite"],
+                ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.5-flash"],
                 index=0,
             )
         elif provider == "openai":
@@ -123,7 +131,7 @@ with st.sidebar:
             model_name = st.selectbox("Modelo OpenAI", ["gpt-4o-mini", "gpt-4o"], index=0)
 
         use_visual_vlm = st.toggle("Leitura visual EPLAN (VLM — mais lento)", value=False)
-        max_crops = st.slider("Máx. anexos EPLAN", 1, 3, 2)
+        max_crops = st.slider("Máx. anexos VLM", 1, 3, 2) if use_visual_vlm else 0
 
     with st.expander("🗄️ Base indexada", expanded=False):
         stats = get_db_stats()
@@ -141,76 +149,97 @@ with st.sidebar:
             st.error("Banco `data/maintenance.db` não encontrado.")
 
 # =============================================================================
-# CABEÇALHO MINIMALISTA
+# CABEÇALHO LIMPO + INDICADOR DE MOTOR ATIVO
 # =============================================================================
-st.title("🔧 Assistente RC1-50P-16001")
-st.caption("Digite o problema da máquina. A IA informa a solução e se o **Operador resolve** ou se deve **chamar a Manutenção**.")
+has_key = bool(api_key_input or os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY"))
+engine_badge = (
+    f"<span class='status-pill status-online'>● IA Ativa ({model_name or 'Auto'})</span>"
+    if (provider != "offline" and has_key)
+    else "<span class='status-pill status-offline'>● Modo Local (Offline)</span>"
+)
+
+st.markdown("### 🔧 Assistente RC1-50P-16001")
+st.markdown(
+    f"{engine_badge}"
+    "<span class='status-pill'>🟢 Nível 1: Operador</span>"
+    "<span class='status-pill'>🔴 Nível 2: Manutenção</span>",
+    unsafe_allow_html=True,
+)
+st.caption("Descreva o problema ou código de erro. O assistente indica a solução e se o operador resolve ou se deve chamar a manutenção.")
 
 
-def render_evidence_panel(bundle: dict, key_prefix: str = "cur") -> None:
-    """Exibe métricas de velocidade, visualizador EPLAN sob demanda e detalhes rastreáveis."""
+def render_evidence_panel(bundle: dict, key_prefix: str) -> None:
+    """Exibe métricas compactas, visualizador EPLAN sob demanda e rastreabilidade."""
     tm = bundle.get("timing_ms", {})
     prov = bundle.get("provider_used", "offline").upper()
-    st.markdown(
-        f"<span class='metric-badge'>⚡ Busca SQLite/Grafo: {tm.get('db_search_ms', 0)} ms</span>"
-        f"<span class='metric-badge'>🧠 Motor: {prov}</span>",
-        unsafe_allow_html=True,
-    )
+    st.caption(f"⚡ Banco: {tm.get('db_search_ms', 0)} ms · 🧠 Motor: {prov}")
 
     pages = bundle.get("eplan_pages", [])
     if pages:
-        with st.expander(f"📐 Abrir Esquema EPLAN ({len(pages)} folhas relacionadas)", expanded=False):
+        with st.expander(f"📐 Esquema EPLAN ({len(pages)} folhas)", expanded=False):
             options = [
-                f"{p['eplan_page_id']} — {p['title']} (PDF p.{p['pdf_page']})"
+                f"{p['eplan_page_id']} — {p['title']} (pág. {p['pdf_page']})"
                 for p in pages
             ]
             sel = st.selectbox(
-                "Escolha a folha que deseja visualizar:",
+                "Folha:",
                 options=options,
                 index=0,
                 key=f"eplan_sel_{key_prefix}",
+                label_visibility="collapsed",
             )
             sel_page = pages[options.index(sel)]
             pno = sel_page["pdf_page"]
             show_key = f"eplan_show_{key_prefix}_{pno}"
-            if st.button("👁️ Carregar imagem desta folha", key=f"eplan_btn_{key_prefix}"):
+
+            if st.button("👁️ Visualizar esta folha", key=f"eplan_btn_{key_prefix}"):
                 st.session_state[show_key] = True
+
             if st.session_state.get(show_key):
                 out_path = CROPS_DIR / f"view_full_p{pno}.png"
                 if not out_path.exists():
-                    with st.spinner(f"Renderizando folha {sel_page['eplan_page_id']} (pág. {pno})..."):
+                    with st.spinner(f"Renderizando {sel_page['eplan_page_id']} (pág. {pno})..."):
                         render_eplan_full_page(pdf_page=pno, bbox=None, output_path=out_path, dpi=180)
                 st.image(
                     str(out_path),
                     caption=f"{sel_page['eplan_page_id']} — {sel_page['title']} (14-01E422737.pdf, pág. {pno})",
                     use_container_width=True,
                 )
+                st.download_button(
+                    "⬇️ Baixar imagem PNG",
+                    data=out_path.read_bytes(),
+                    file_name=f"EPLAN_{sel_page['eplan_page_id'].replace('/', '_').replace('=', '')}_p{pno}.png",
+                    mime="image/png",
+                    key=f"eplan_dl_{key_prefix}_{pno}",
+                )
 
-    with st.expander("📋 Ver dados brutos recuperados e trilha de rastreabilidade"):
-        if bundle.get("eplan_plc_io"):
-            st.markdown("**Entradas/Saídas CLP (`=UESI`):**")
-            for io in bundle["eplan_plc_io"][:6]:
-                st.write(
-                    f"`{io['io_address']}` ({io['cabinet']}) → `{io['eplan_ref']}` | `{io['device_pin']}` — {io['description_de']} (PDF p.{io['pdf_page']})"
-                )
-        if bundle.get("eplan_cross_links"):
-            st.markdown("**Saltos no Grafo EPLAN (Links Cruzados):**")
-            for lk in bundle["eplan_cross_links"][:6]:
-                st.write(
-                    f"`{lk['src_id']}` (p.{lk['src_page']}) `{lk['src_label']}` → **`{lk['dst_id']}`** (p.{lk['dst_page']} — {lk['dst_title']})"
-                )
-        if bundle.get("oem_manuals"):
-            st.markdown("**Manuais OEM consultados:**")
-            for m in bundle["oem_manuals"][:4]:
-                st.write(f"`{m['source_doc']}` — pág. {m['pdf_page']} ({m.get('section_title') or 'Secção geral'})")
-        if bundle.get("work_orders"):
-            st.markdown("**Histórico de Ordens de Serviço (`work_orders`):**")
-            for wo in bundle["work_orders"][:5]:
-                refs = f" | `{wo['eplan_refs']}`" if wo.get("eplan_refs") else ""
-                st.write(
-                    f"`{wo['occurred_at']}` ({wo['breakdown_min']} min) — {wo['description']} "
-                    f"[{wo.get('subsystem', '-')}]" + refs
-                )
+    has_details = any(
+        bundle.get(k) for k in ("eplan_plc_io", "eplan_cross_links", "oem_manuals", "work_orders")
+    )
+    if has_details:
+        with st.expander("📋 Detalhes técnicos e histórico", expanded=False):
+            if bundle.get("eplan_plc_io"):
+                st.markdown("**Entradas/Saídas CLP (`=UESI`):**")
+                for io in bundle["eplan_plc_io"][:8]:
+                    st.write(
+                        f"`{io['io_address']}` ({io['cabinet']}) → `{io['eplan_ref']}` | `{io['device_pin']}` — {io['description_de']} (pág. {io['pdf_page']})"
+                    )
+            if bundle.get("eplan_cross_links"):
+                st.markdown("**Referências cruzadas EPLAN:**")
+                for lk in bundle["eplan_cross_links"][:5]:
+                    st.write(
+                        f"`{lk['src_id']}` (p.{lk['src_page']}) → **`{lk['dst_id']}`** (p.{lk['dst_page']} — {lk['dst_title']})"
+                    )
+            if bundle.get("oem_manuals"):
+                st.markdown("**Manuais OEM:**")
+                for m in bundle["oem_manuals"][:4]:
+                    st.write(f"`{m['source_doc']}` — pág. {m['pdf_page']}")
+            if bundle.get("work_orders"):
+                st.markdown("**Histórico de OS (`work_orders`):**")
+                for wo in bundle["work_orders"][:5]:
+                    st.write(
+                        f"`{wo['occurred_at']}` ({wo['breakdown_min']} min) — {wo['description']}"
+                    )
 
 
 # Renderiza histórico da conversa
@@ -220,11 +249,8 @@ for idx_m, msg in enumerate(st.session_state.messages):
         if msg["role"] == "assistant" and msg.get("bundle"):
             render_evidence_panel(msg["bundle"], key_prefix=f"m{idx_m}")
 
-# Entrada do técnico (via chat ou botão de exemplo)
-user_input = st.chat_input("Descreva o sintoma, alarme ou tag do componente (em Português)...")
-if st.session_state.pending_prompt:
-    user_input = st.session_state.pending_prompt
-    st.session_state.pending_prompt = None
+# Campo principal de chat
+user_input = st.chat_input("Descreva o problema, alarme ou tag...")
 
 if user_input:
     st.session_state.messages.append({"role": "user", "content": user_input})
@@ -233,25 +259,36 @@ if user_input:
 
     with st.chat_message("assistant"):
         t_resp0 = time.perf_counter()
-        with st.spinner("Consultando banco técnico e gerando resposta..."):
-            history_for_llm = [
-                {"role": m["role"], "content": m["content"]}
-                for m in st.session_state.messages[:-1]
-            ]
-            bundle, token_stream = stream_diagnosis(
-                query_pt=user_input,
-                history=history_for_llm,
-                provider=provider,
-                api_key=api_key_input or None,
-                model_name=model_name,
-                use_visual_vlm=use_visual_vlm,
-                max_crops=max_crops,
-            )
+        status_box = st.empty()
+        status_box.caption("⏳ Consultando banco e aguardando resposta da IA...")
 
-        # Streaming da resposta em Português
-        full_response = st.write_stream(token_stream)
+        history_for_llm = [
+            {"role": m["role"], "content": m["content"]}
+            for m in st.session_state.messages[:-1]
+        ]
+        bundle, raw_stream = stream_diagnosis(
+            query_pt=user_input,
+            history=history_for_llm,
+            provider=provider,
+            api_key=api_key_input or None,
+            model_name=model_name,
+            use_visual_vlm=use_visual_vlm,
+            max_crops=max_crops,
+        )
+
+        def _stream_with_status() -> Generator[str, None, None]:
+            first = True
+            for chunk in raw_stream:
+                if first:
+                    status_box.empty()
+                    first = False
+                yield chunk
+            if first:
+                status_box.empty()
+
+        full_response = st.write_stream(_stream_with_status())
         elapsed_total = round(time.perf_counter() - t_resp0, 2)
-        st.caption(f"⏱️ Tempo total de resposta: {elapsed_total}s")
+        st.caption(f"⏱️ {elapsed_total}s")
         render_evidence_panel(bundle, key_prefix=f"m{len(st.session_state.messages)}")
 
     st.session_state.messages.append(
