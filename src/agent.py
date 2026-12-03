@@ -179,6 +179,15 @@ def format_evidence_for_llm(bundle: Dict[str, Any]) -> str:
                 f"  Conteúdo: {m['content'][:700].replace(chr(10), ' ')}"
             )
 
+    if bundle.get("work_orders"):
+        parts.append("\n## Histórico de Ordens de Serviço da Linha (work_orders)")
+        for wo in bundle["work_orders"][:6]:
+            refs = f" | Refs: {wo['eplan_refs']}" if wo.get("eplan_refs") else ""
+            parts.append(
+                f"- [{wo['occurred_at']}] ({wo['breakdown_min']} min) {wo['description']} "
+                f"| Subsistema: {wo.get('subsystem', '-')}{refs}"
+            )
+
     if bundle["crops"]:
         parts.append("\n## Recortes Visuais em 300 DPI Gerados/Anexados")
         for idx, c in enumerate(bundle["crops"], 1):
@@ -216,10 +225,20 @@ def _format_offline_fallback_pt(query_pt: str, bundle: Dict[str, Any]) -> str:
         if bundle["signals"]["glossary_notes"]:
             for note in bundle["signals"]["glossary_notes"][:2]:
                 lines.append(f"- **Subsistema identificado:** {note}")
+        elif bundle.get("work_orders"):
+            wo0 = bundle["work_orders"][0]
+            lines.append(
+                f"- **Histórico de OS da Linha (`work_orders`):** `{wo0['description']}` "
+                f"({wo0['breakdown_min']} min em `{wo0['occurred_at']}`, subsistema `{wo0.get('subsystem', '-')}`)."
+            )
         else:
             lines.append(
                 f"- Sintoma recebido: *\"{query_pt}\"*. Foram localizadas folhas EPLAN e/ou manuais potencialmente relacionados listados abaixo."
             )
+    if bundle.get("work_orders"):
+        lines.append("- **Ocorrências recentes no histórico (`work_orders`):**")
+        for wo in bundle["work_orders"][:3]:
+            lines.append(f"  - `{wo['occurred_at']}` ({wo['breakdown_min']} min): {wo['description']}")
 
     # 2. Guia Prático
     lines.append("\n### 2. Guia Prático de Troubleshooting e Ações Futuras")
@@ -391,7 +410,9 @@ def stream_diagnosis(
                 f"{hist_text}\n"
                 f"[MENSAGEM ATUAL DO TÉCNICO (em Português)]\n{query_pt}\n\n"
                 f"{evidence_text}\n\n"
-                "Responda EXCLUSIVAMENTE em Português seguindo exatamente as 5 secções obrigatórias."
+                "Responda EXCLUSIVAMENTE em Português seguindo exatamente as 5 secções obrigatórias.\n"
+                "TRAVA ANTI-ALUCINAÇÃO: Cite APENAS tags, códigos, endereços de E/S, páginas PDF e folhas EPLAN presentes literalmente em [EVIDÊNCIAS RECUPERADAS]. "
+                "Se algo não constar nas evidências, diga explicitamente que não foi encontrado no banco e faça perguntas de confirmação."
             )
 
             contents: List[Any] = [user_prompt]
@@ -401,17 +422,24 @@ def stream_diagnosis(
                     if img_p.exists():
                         contents.append(Image.open(img_p))
 
-            stream = client.models.generate_content_stream(
-                model=mdl,
-                contents=contents,
-                config=types.GenerateContentConfig(
-                    system_instruction=SYSTEM_PROMPT_PT,
-                    temperature=0.15,
-                ),
-            )
-            for chunk in stream:
-                if getattr(chunk, "text", None):
-                    yield chunk.text
+            try:
+                stream = client.models.generate_content_stream(
+                    model=mdl,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=SYSTEM_PROMPT_PT,
+                        temperature=0.0,
+                    ),
+                )
+                for chunk in stream:
+                    if getattr(chunk, "text", None):
+                        yield chunk.text
+            except Exception as exc:
+                yield (
+                    f"> ⚠️ **Aviso da API Gemini:** não foi possível usar o modelo remoto (`{exc}`). "
+                    "Alternando automaticamente para o **Modo Local Estruturado**.\n\n"
+                    + _format_offline_fallback_pt(query_pt, bundle)
+                )
 
         return bundle, _gen_gemini()
 
@@ -432,7 +460,9 @@ def stream_diagnosis(
                     "text": (
                         f"[MENSAGEM ATUAL DO TÉCNICO]\n{query_pt}\n\n"
                         f"{evidence_text}\n\n"
-                        "Responda EXCLUSIVAMENTE em Português seguindo as 5 secções obrigatórias."
+                        "Responda EXCLUSIVAMENTE em Português seguindo as 5 secções obrigatórias.\n"
+                        "TRAVA ANTI-ALUCINAÇÃO: Cite APENAS tags, códigos, endereços de E/S, páginas PDF e folhas EPLAN presentes literalmente em [EVIDÊNCIAS RECUPERADAS]. "
+                        "Se algo não constar nas evidências, diga explicitamente que não foi encontrado no banco e faça perguntas de confirmação."
                     ),
                 }
             ]
@@ -449,16 +479,23 @@ def stream_diagnosis(
                         )
 
             messages.append({"role": "user", "content": user_content})
-            stream = client.chat.completions.create(
-                model=mdl,
-                messages=messages,
-                temperature=0.15,
-                stream=True,
-            )
-            for chunk in stream:
-                delta = chunk.choices[0].delta.content if chunk.choices else None
-                if delta:
-                    yield delta
+            try:
+                stream = client.chat.completions.create(
+                    model=mdl,
+                    messages=messages,
+                    temperature=0.0,
+                    stream=True,
+                )
+                for chunk in stream:
+                    delta = chunk.choices[0].delta.content if chunk.choices else None
+                    if delta:
+                        yield delta
+            except Exception as exc:
+                yield (
+                    f"> ⚠️ **Aviso da API OpenAI:** não foi possível usar o modelo remoto (`{exc}`). "
+                    "Alternando automaticamente para o **Modo Local Estruturado**.\n\n"
+                    + _format_offline_fallback_pt(query_pt, bundle)
+                )
 
         return bundle, _gen_openai()
 

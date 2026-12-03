@@ -668,6 +668,51 @@ def retrieve_context(
         except sqlite3.OperationalError:
             pass
 
+    # -------------------------------------------------------------------------
+    # 3b. HISTÓRICO DE ORDENS DE SERVIÇO (work_orders_fts)
+    # -------------------------------------------------------------------------
+    work_order_hits: List[Dict] = []
+    try:
+        has_wo = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_orders'"
+        ).fetchone()
+        if has_wo:
+            pt_words = re.findall(r"[a-zA-ZÀ-ÿ0-9]{3,}", query_pt)
+            wo_tokens = list(dict.fromkeys(pt_words + signals["dx_codes"] + signals["drive_codes"] + signals["tags"]))
+            fts_wo = _sanitize_fts_tokens(wo_tokens, max_tokens=10)
+            if fts_wo:
+                rows = conn.execute(
+                    """
+                    SELECT w.occurred_at, w.description, w.breakdown_min, w.subsystem, w.eplan_refs, w.mapping_status
+                    FROM work_orders_fts f
+                    JOIN work_orders w ON w.id = f.rowid
+                    WHERE work_orders_fts MATCH ?
+                    ORDER BY w.breakdown_min DESC
+                    LIMIT 6
+                    """,
+                    (fts_wo,),
+                ).fetchall()
+                work_order_hits.extend([dict(r) for r in rows])
+
+            # Busca direta para padrões como DF575 / DF 575 / DF 480
+            if not work_order_hits:
+                df_m = re.search(r"\bDF\s*[-:]?\s*(\d+)\b", query_pt, re.I)
+                if df_m:
+                    num = df_m.group(1)
+                    rows = conn.execute(
+                        """
+                        SELECT occurred_at, description, breakdown_min, subsystem, eplan_refs, mapping_status
+                        FROM work_orders
+                        WHERE upper(description) LIKE ?
+                        ORDER BY breakdown_min DESC
+                        LIMIT 6
+                        """,
+                        (f"%{num}%",),
+                    ).fetchall()
+                    work_order_hits.extend([dict(r) for r in rows])
+    except sqlite3.OperationalError:
+        pass
+
     t_db = time.perf_counter()
 
     # -------------------------------------------------------------------------
@@ -785,6 +830,7 @@ def retrieve_context(
         "eplan_bom": eplan_bom[:8],
         "eplan_cross_links": cross_links[:10],
         "oem_manuals": oem_hits[:5],
+        "work_orders": work_order_hits[:6],
         "crops": crops,
         "verified_pages": verified_pages,
         "verified_tags": verified_tags,

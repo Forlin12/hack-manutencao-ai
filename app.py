@@ -214,6 +214,14 @@ def render_evidence_panel(bundle: dict) -> None:
             st.markdown("**Manuais OEM consultados:**")
             for m in bundle["oem_manuals"][:4]:
                 st.write(f"`{m['source_doc']}` — pág. {m['pdf_page']} ({m.get('section_title') or 'Secção geral'})")
+        if bundle.get("work_orders"):
+            st.markdown("**Histórico de Ordens de Serviço (`work_orders`):**")
+            for wo in bundle["work_orders"][:5]:
+                refs = f" | `{wo['eplan_refs']}`" if wo.get("eplan_refs") else ""
+                st.write(
+                    f"`{wo['occurred_at']}` ({wo['breakdown_min']} min) — {wo['description']} "
+                    f"[{wo.get('subsystem', '-')}]" + refs
+                )
 
 
 # Renderiza histórico da conversa
