@@ -122,7 +122,7 @@ with st.sidebar:
             )
             model_name = st.selectbox("Modelo OpenAI", ["gpt-4o-mini", "gpt-4o"], index=0)
 
-        use_visual_vlm = st.toggle("Leitura visual EPLAN (VLM)", value=True)
+        use_visual_vlm = st.toggle("Leitura visual EPLAN (VLM — mais lento)", value=False)
         max_crops = st.slider("Máx. anexos EPLAN", 1, 3, 2)
 
     with st.expander("🗄️ Base indexada", expanded=False):

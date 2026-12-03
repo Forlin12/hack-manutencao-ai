@@ -389,8 +389,8 @@ def stream_diagnosis(
 
     bundle = retrieve_context(
         query_pt=search_query,
-        generate_crops=True,
-        max_crops=max_crops,
+        generate_crops=(use_visual_vlm and max_crops > 0),
+        max_crops=max_crops if use_visual_vlm else 0,
     )
     evidence_text = format_evidence_for_llm(bundle)
 
