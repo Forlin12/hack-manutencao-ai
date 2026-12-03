@@ -238,11 +238,24 @@ def _format_offline_fallback_pt(query_pt: str, bundle: Dict[str, Any]) -> str:
         lines.append("**Procedimento oficial do controlador DX200 (pág. " + str(bundle["dx200_alarms"][0]["pdf_page"]) + "):**")
         lines.append(bundle["dx200_alarms"][0]["remedy"][:700])
     else:
-        lines.append(
-            "1. Confirmar presença de 24VDC e ausência de parada de emergência (`=SS1/10`) ou porta de segurança aberta (`=SS1/11`, `=SS1/40`).\n"
-            "2. Verificar LEDs das entradas/saídas correspondentes no quadro indicado no esquema EPLAN abaixo.\n"
-            "3. Inspecionar fisicamente os atuadores/sensores destacados nos recortes 300 DPI."
-        )
+        ql_fb = query_pt.lower()
+        if any(k in ql_fb for k in ("porta", "t1", "t2", "t3", "t4", "t5", "mgb", "euchner", "trava")):
+            lines.append(
+                "1. **Chave Euchner MGB (`-41B1` T1, `-42B1` T2, `-43B1` T3):** confirmar encaixe da lingueta (`OT`), verificar se o LED **`DIA`** está vermelho (falha travada em `OI`) e checar o botão amarelo `S2`.\n"
+                "2. **Relés de segurança (`41K1`/`42K1`/`43K1` — Pilz `PNOZ X2.8P`) e rearme:** confirmar `E0.0` (`RELAIS AUSWERTUNG SCHUTZTUEREN`) em `1` e o comando de rearme **`A0.1`** (`=SS1-78K2:A1`), além da cadeia de emergência (`=SS1/10`, `=SS1/15`, `=SS1/18`).\n"
+                "3. **IHM e Partida (`RC1-50P`, pág. 14):** acessar a **`Fault page`**, reconhecer falhas/emergências e pressionar o botão Start (**`E1.3`** / LED **`A0.7`**)."
+            )
+        elif any(k in ql_fb for k in ("ar ", "ar comprimido", "pneum", "cilindro", "válvula", "valvula")):
+            lines.append(
+                "1. **Pressão geral (`=PN/1`, `RC1-50P` pág. 13):** confirmar 6 bar na unidade de manutenção central e verificar entrada **`E30.7`** (`DRUCKLUFT GESAMTANLAGE`).\n"
+                "2. **Ilha de válvulas e sensores:** verificar LED das bobinas solenoides na ilha correspondente e os sensores magnéticos de fim de curso do cilindro no cartão de campo."
+            )
+        else:
+            lines.append(
+                "1. Confirmar ausência de parada de emergência (`=SS1/10`), porta aberta (`=SS1/11`) e reconhecer erros na **`Fault page`** do IHM (`RC1-50P`, pág. 14).\n"
+                "2. Conferir o estado dos LEDs das entradas/saídas do CLP listadas abaixo no respectivo quadro.\n"
+                "3. Verificar alimentação 24VDC, disjuntores de comando e sensores/atuadores nas folhas EPLAN citadas."
+            )
     lines.append(
         "\n- **Ações futuras (preventiva):** registrar a ocorrência no histórico da máquina `RC1-50P-16001`, revisar reaperto de bornes/conectores e inspecionar sensores/cabos sujeitos a movimento repetitivo."
     )
@@ -251,7 +264,7 @@ def _format_offline_fallback_pt(query_pt: str, bundle: Dict[str, Any]) -> str:
     lines.append("\n### 3. Contexto Técnico (Esquemas, E/S e Componentes Relacionados)")
     if bundle["eplan_plc_io"]:
         lines.append("**Endereços de E/S do CLP (`=UESI`):**")
-        for io in bundle["eplan_plc_io"][:5]:
+        for io in bundle["eplan_plc_io"][:10]:
             lines.append(
                 f"- `{io['io_address']}` (Quadro `{io['cabinet']}`) → Ref. `{io['eplan_ref']}` | Pino `{io['device_pin']}` | Função EPLAN: `{io['description_de']}`"
             )
@@ -259,7 +272,7 @@ def _format_offline_fallback_pt(query_pt: str, bundle: Dict[str, Any]) -> str:
         lines.append("**Referências cruzadas no grafo EPLAN:**")
         for lk in bundle["eplan_cross_links"][:5]:
             lines.append(
-                f"- `{lk['src_id']}` (PDF p.{lk['src_page']}) [`{lk['src_label']}`] → **`{lk['dst_id']}`** (PDF p.{lk['dst_page']} — {lk['dst_title']})"
+                f"- `{lk['src_id']}` (PDF p.{lk['src_page']}) → **`{lk['dst_id']}`** (PDF p.{lk['dst_page']} — {lk['dst_title']})"
             )
     if bundle["eplan_terminals"]:
         lines.append("**Bornes relacionados (`KLEMMENPLAN`):**")
@@ -284,7 +297,7 @@ def _format_offline_fallback_pt(query_pt: str, bundle: Dict[str, Any]) -> str:
         if c not in cited:
             lines.append(c)
             cited.add(c)
-    for p in bundle["eplan_pages"][:4]:
+    for p in bundle["eplan_pages"][:8]:
         c = f"- **14-01E422737.pdf** | Página PDF {p['pdf_page']} | Folha `{p['eplan_page_id']}` ({p['title']})"
         if c not in cited:
             lines.append(c)

@@ -569,10 +569,16 @@ def retrieve_context(
             except sqlite3.OperationalError:
                 pass
 
+    # Garante que páginas =UESI/... dos I/Os encontrados entrem na lista de páginas relevantes
+    for io in eplan_io[:4]:
+        io_pno = io.get("pdf_page")
+        if io_pno and io_pno not in candidate_pages:
+            candidate_pages.append(io_pno)
+
     # Preserva estritamente a ordem de prioridade de `candidate_pages` (tags exatas -> I/O -> FTS circuito -> prefixos)
     ordered_pages: List[Dict] = []
     by_pno = {x["pdf_page"]: x for x in eplan_pages_hits}
-    for pno in candidate_pages[:8]:
+    for pno in candidate_pages[:10]:
         if pno in by_pno:
             ordered_pages.append(by_pno[pno])
         else:
@@ -615,11 +621,17 @@ def retrieve_context(
             """,
             top_src,
         ).fetchall()
-        cross_links = [dict(r) for r in l_rows]
+        # Deduplica por (src_page, dst_page) para evitar repetir a mesma folha 3x
+        seen_links: Set[Tuple[int, int]] = set()
+        for r in l_rows:
+            pair = (r["src_page"], r["dst_page"])
+            if pair not in seen_links:
+                seen_links.add(pair)
+                cross_links.append(dict(r))
 
-    # Extrai trecho textual limpo das 3 principais páginas EPLAN para contexto rico
+    # Extrai trecho textual limpo das principais páginas EPLAN para contexto rico
     eplan_page_snippets: List[Dict] = []
-    for ph in eplan_pages_hits[:4]:
+    for ph in eplan_pages_hits[:8]:
         txt_row = conn.execute(
             "SELECT full_text FROM eplan_pages WHERE pdf_page = ?", (ph["pdf_page"],)
         ).fetchone()
@@ -832,7 +844,7 @@ def retrieve_context(
         "drive_plc_faults": drive_hits[:4],
         "eplan_pages": eplan_page_snippets,
         "eplan_devices": eplan_devices[:10],
-        "eplan_plc_io": eplan_io[:10],
+        "eplan_plc_io": eplan_io[:15],
         "eplan_terminals": eplan_terminals[:8],
         "eplan_bom": eplan_bom[:8],
         "eplan_cross_links": cross_links[:10],
