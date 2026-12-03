@@ -58,6 +58,7 @@ def get_db_stats() -> dict:
         "dx200": conn.execute("SELECT count(*) FROM dx200_alarms").fetchone()[0],
         "drive_plc": conn.execute("SELECT count(*) FROM drive_plc_faults").fetchone()[0],
         "oem_chunks": conn.execute("SELECT count(*) FROM oem_chunks").fetchone()[0],
+        "work_orders": conn.execute("SELECT count(*) FROM work_orders").fetchone()[0],
     }
     conn.close()
     return stats
@@ -128,9 +129,13 @@ with st.sidebar:
         stats = get_db_stats()
         if stats:
             st.caption(
-                f"EPLAN: {stats['eplan_pages']:,} folhas | "
-                f"DX200: {stats['dx200']:,} | "
-                f"OEM: {stats['oem_chunks']:,} trechos"
+                f"- **EPLAN Mestre:** {stats['eplan_pages']:,} folhas\n"
+                f"- **Links Cruzados:** {stats['eplan_links']:,}\n"
+                f"- **Dispositivos / E-S CLP:** {stats['eplan_devices']:,} / {stats['eplan_io']:,}\n"
+                f"- **Alarmes DX200:** {stats['dx200']:,}\n"
+                f"- **Falhas SEW/3RM1/S7/Rittal:** {stats['drive_plc']}\n"
+                f"- **Manuais OEM:** {stats['oem_chunks']:,} trechos\n"
+                f"- **Ordens de Serviço:** {stats['work_orders']:,} OS"
             )
         else:
             st.error("Banco `data/maintenance.db` não encontrado.")
