@@ -375,7 +375,7 @@ def stream_diagnosis(
             from google.genai import types
 
             client = genai.Client(api_key=gemini_key)
-            mdl = model_name or "gemini-2.5-flash"
+            mdl = model_name or "gemini-3.5-flash-lite"
 
             # Monta histórico resumido das últimas 6 mensagens
             hist_text = ""
