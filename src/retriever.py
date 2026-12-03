@@ -268,7 +268,16 @@ def retrieve_context(
                 seen_dpf.add(r["id"])
                 drive_hits.append(dict(r))
 
-    if not drive_hits:
+    ql_dpf = query_pt.lower()
+    mentions_drive_or_plc = any(
+        k in ql_dpf
+        for k in (
+            "sew", "movidrive", "inversor", "servodrive", "drive", "3rm1", "motorstarter",
+            "clp", "plc", "profinet", "rittal", "climatizador", "sobrecarga", "led ",
+            "temperatura", "aquecimento", "esteira", "transportador",
+        )
+    )
+    if not drive_hits and (mentions_drive_or_plc or not signals["glossary_notes"]):
         fts_dpf = _sanitize_fts_tokens([query_pt] + signals["de_terms"][:4] + signals["en_terms"][:4], max_tokens=10)
         if fts_dpf:
             try:
