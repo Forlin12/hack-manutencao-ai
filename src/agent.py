@@ -191,12 +191,13 @@ def format_evidence_for_llm(bundle: Dict[str, Any]) -> str:
     return "\n".join(parts)
 
 
-def _format_offline_fallback_pt(query_pt: str, bundle: Dict[str, Any]) -> str:
+def _format_offline_fallback_pt(query_pt: str, bundle: Dict[str, Any], show_banner: bool = True) -> str:
     """Gera resposta estruturada 100% em Português sem depender de API externa (fallback instantâneo)."""
     lines: List[str] = []
-    lines.append(
-        "> *Modo Local Estruturado ativo (sem chave de API LLM configurada — configure Gemini ou OpenAI na barra lateral para síntese conversacional completa e leitura visual por VLM).*\n"
-    )
+    if show_banner:
+        lines.append(
+            "> *Modo Local Estruturado ativo (sem chave de API LLM configurada — configure Gemini ou OpenAI na barra lateral para síntese conversacional completa e leitura visual por VLM).*\n"
+        )
 
     # 1. Diagnóstico
     lines.append("### 1. Diagnóstico")
@@ -424,23 +425,40 @@ def stream_diagnosis(
                     if img_p.exists():
                         contents.append(Image.open(img_p))
 
-            try:
-                stream = client.models.generate_content_stream(
-                    model=mdl,
-                    contents=contents,
-                    config=types.GenerateContentConfig(
-                        system_instruction=SYSTEM_PROMPT_PT,
-                        temperature=0.0,
-                    ),
-                )
-                for chunk in stream:
-                    if getattr(chunk, "text", None):
-                        yield chunk.text
-            except Exception as exc:
+            yielded_any = False
+            models_to_try = [mdl]
+            if mdl != "gemini-3.5-flash-lite":
+                models_to_try.append("gemini-3.5-flash-lite")
+
+            last_exc: Optional[Exception] = None
+            for candidate_mdl in models_to_try:
+                try:
+                    stream = client.models.generate_content_stream(
+                        model=candidate_mdl,
+                        contents=contents,
+                        config=types.GenerateContentConfig(
+                            system_instruction=SYSTEM_PROMPT_PT,
+                            temperature=0.0,
+                        ),
+                    )
+                    for chunk in stream:
+                        if getattr(chunk, "text", None):
+                            yielded_any = True
+                            yield chunk.text
+                    last_exc = None
+                    break
+                except Exception as exc:
+                    last_exc = exc
+                    err_s = str(exc)
+                    # Só tenta modelo reserva se ainda não enviou texto e for erro de sobrecarga/indisponibilidade
+                    if yielded_any or ("503" not in err_s and "UNAVAILABLE" not in err_s and "429" not in err_s):
+                        break
+
+            if last_exc is not None and not yielded_any:
                 yield (
-                    f"> ⚠️ **Aviso da API Gemini:** não foi possível usar o modelo remoto (`{exc}`). "
-                    "Alternando automaticamente para o **Modo Local Estruturado**.\n\n"
-                    + _format_offline_fallback_pt(query_pt, bundle)
+                    f"> ⚠️ **Aviso da API Gemini:** modelo indisponível no momento (`{last_exc}`). "
+                    "Respondendo no **Modo Local Estruturado**:\n\n"
+                    + _format_offline_fallback_pt(query_pt, bundle, show_banner=False)
                 )
 
         return bundle, _gen_gemini()
@@ -496,7 +514,7 @@ def stream_diagnosis(
                 yield (
                     f"> ⚠️ **Aviso da API OpenAI:** não foi possível usar o modelo remoto (`{exc}`). "
                     "Alternando automaticamente para o **Modo Local Estruturado**.\n\n"
-                    + _format_offline_fallback_pt(query_pt, bundle)
+                    + _format_offline_fallback_pt(query_pt, bundle, show_banner=False)
                 )
 
         return bundle, _gen_openai()
