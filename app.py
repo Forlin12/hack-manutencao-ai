@@ -11,7 +11,8 @@ from dotenv import load_dotenv
 import streamlit as st
 
 from src.agent import stream_diagnosis
-from src.config import DB_PATH
+from src.config import CROPS_DIR, DB_PATH
+from src.eplan_cropper import render_eplan_full_page
 
 load_dotenv()
 
@@ -172,34 +173,40 @@ if not st.session_state.messages:
                 st.rerun()
 
 
-def render_evidence_panel(bundle: dict) -> None:
-    """Exibe métricas de velocidade, recortes 300 DPI destacados e detalhes rastreáveis."""
+def render_evidence_panel(bundle: dict, key_prefix: str = "cur") -> None:
+    """Exibe métricas de velocidade, visualizador EPLAN sob demanda e detalhes rastreáveis."""
     tm = bundle.get("timing_ms", {})
     prov = bundle.get("provider_used", "offline").upper()
     st.markdown(
         f"<span class='metric-badge'>⚡ Busca SQLite/Grafo: {tm.get('db_search_ms', 0)} ms</span>"
-        f"<span class='metric-badge'>🖼️ Recorte 300 DPI: {tm.get('crop_render_ms', 0)} ms</span>"
         f"<span class='metric-badge'>🧠 Motor: {prov}</span>",
         unsafe_allow_html=True,
     )
 
-    crops = bundle.get("crops", [])
-    if crops:
-        st.markdown("#### 🔍 Evidência Visual do Esquema EPLAN (300 DPI)")
-        cols = st.columns(len(crops))
-        for col, c in zip(cols, crops):
-            with col:
-                p = Path(c["image_path"])
-                if p.exists():
-                    st.image(
-                        str(p),
-                        caption=(
-                            f"{c['eplan_page_id']} (PDF p.{c['pdf_page']} — {c['title']}) | "
-                            f"Foco: {c['focus_label']}"
-                        ),
-                        use_container_width=True,
-                    )
-                    st.caption(f"📌 {c['reason']}")
+    pages = bundle.get("eplan_pages", [])
+    if pages:
+        with st.expander(f"📐 Abrir Esquema EPLAN ({len(pages)} folhas relacionadas)", expanded=False):
+            options = [
+                f"{p['eplan_page_id']} — {p['title']} (PDF p.{p['pdf_page']})"
+                for p in pages
+            ]
+            sel = st.selectbox(
+                "Escolha a folha que deseja visualizar em tela cheia:",
+                options=options,
+                index=0,
+                key=f"eplan_sel_{key_prefix}",
+            )
+            sel_page = pages[options.index(sel)]
+            pno = sel_page["pdf_page"]
+            out_path = CROPS_DIR / f"view_full_p{pno}.png"
+            if not out_path.exists():
+                with st.spinner(f"Renderizando folha {sel_page['eplan_page_id']} (pág. {pno})..."):
+                    render_eplan_full_page(pdf_page=pno, bbox=None, output_path=out_path, dpi=180)
+            st.image(
+                str(out_path),
+                caption=f"{sel_page['eplan_page_id']} — {sel_page['title']} (14-01E422737.pdf, pág. {pno})",
+                use_container_width=True,
+            )
 
     with st.expander("📋 Ver dados brutos recuperados e trilha de rastreabilidade"):
         if bundle.get("eplan_plc_io"):
@@ -229,11 +236,11 @@ def render_evidence_panel(bundle: dict) -> None:
 
 
 # Renderiza histórico da conversa
-for msg in st.session_state.messages:
+for idx_m, msg in enumerate(st.session_state.messages):
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
         if msg["role"] == "assistant" and msg.get("bundle"):
-            render_evidence_panel(msg["bundle"])
+            render_evidence_panel(msg["bundle"], key_prefix=f"m{idx_m}")
 
 # Entrada do técnico (via chat ou botão de exemplo)
 user_input = st.chat_input("Descreva o sintoma, alarme ou tag do componente (em Português)...")
@@ -267,7 +274,7 @@ if user_input:
         full_response = st.write_stream(token_stream)
         elapsed_total = round(time.perf_counter() - t_resp0, 2)
         st.caption(f"⏱️ Tempo total de resposta: {elapsed_total}s")
-        render_evidence_panel(bundle)
+        render_evidence_panel(bundle, key_prefix=f"m{len(st.session_state.messages)}")
 
     st.session_state.messages.append(
         {"role": "assistant", "content": full_response, "bundle": bundle}
