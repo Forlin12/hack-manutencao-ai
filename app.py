@@ -104,7 +104,11 @@ with st.sidebar:
             type="password",
             help="Obtida no Google AI Studio.",
         )
-        model_name = st.selectbox("Modelo Gemini", ["gemini-3.5-flash", "gemini-3.5-flash-lite"], index=0)
+        model_name = st.selectbox(
+            "Modelo Gemini",
+            ["gemini-4-hydrogen", "gemini-3.5-flash", "gemini-3.5-flash-lite"],
+            index=0,
+        )
     elif provider == "openai":
         api_key_input = st.text_input(
             "Chave API OpenAI (`OPENAI_API_KEY`)",
