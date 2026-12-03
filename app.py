@@ -165,22 +165,26 @@ def render_evidence_panel(bundle: dict, key_prefix: str = "cur") -> None:
                 for p in pages
             ]
             sel = st.selectbox(
-                "Escolha a folha que deseja visualizar em tela cheia:",
+                "Escolha a folha que deseja visualizar:",
                 options=options,
                 index=0,
                 key=f"eplan_sel_{key_prefix}",
             )
             sel_page = pages[options.index(sel)]
             pno = sel_page["pdf_page"]
-            out_path = CROPS_DIR / f"view_full_p{pno}.png"
-            if not out_path.exists():
-                with st.spinner(f"Renderizando folha {sel_page['eplan_page_id']} (pág. {pno})..."):
-                    render_eplan_full_page(pdf_page=pno, bbox=None, output_path=out_path, dpi=180)
-            st.image(
-                str(out_path),
-                caption=f"{sel_page['eplan_page_id']} — {sel_page['title']} (14-01E422737.pdf, pág. {pno})",
-                use_container_width=True,
-            )
+            show_key = f"eplan_show_{key_prefix}_{pno}"
+            if st.button("👁️ Carregar imagem desta folha", key=f"eplan_btn_{key_prefix}"):
+                st.session_state[show_key] = True
+            if st.session_state.get(show_key):
+                out_path = CROPS_DIR / f"view_full_p{pno}.png"
+                if not out_path.exists():
+                    with st.spinner(f"Renderizando folha {sel_page['eplan_page_id']} (pág. {pno})..."):
+                        render_eplan_full_page(pdf_page=pno, bbox=None, output_path=out_path, dpi=180)
+                st.image(
+                    str(out_path),
+                    caption=f"{sel_page['eplan_page_id']} — {sel_page['title']} (14-01E422737.pdf, pág. {pno})",
+                    use_container_width=True,
+                )
 
     with st.expander("📋 Ver dados brutos recuperados e trilha de rastreabilidade"):
         if bundle.get("eplan_plc_io"):
@@ -229,7 +233,7 @@ if user_input:
 
     with st.chat_message("assistant"):
         t_resp0 = time.perf_counter()
-        with st.spinner("Consultando Grafo EPLAN, alarmes, manuais OEM e gerando recortes em 300 DPI..."):
+        with st.spinner("Consultando banco técnico e gerando resposta..."):
             history_for_llm = [
                 {"role": m["role"], "content": m["content"]}
                 for m in st.session_state.messages[:-1]
