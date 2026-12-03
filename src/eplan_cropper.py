@@ -16,7 +16,7 @@ def render_eplan_crop(
     pdf_page: int,
     bbox: Tuple[float, float, float, float],
     output_path: Optional[Path] = None,
-    padding_pt: float = 110.0,
+    padding_pt: float = 220.0,
     dpi: int = 300,
     highlight_color: Tuple[int, int, int] = (220, 38, 38),
     pdf_path: Path = EPLAN_MASTER_PDF,
@@ -46,8 +46,8 @@ def render_eplan_crop(
 
         # Garante área mínima legível para símbolos/textos pequenos
         cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
-        half_w = max((x1 - x0) / 2.0 + padding_pt, 160.0)
-        half_h = max((y1 - y0) / 2.0 + padding_pt, 120.0)
+        half_w = max((x1 - x0) / 2.0 + padding_pt, 280.0)
+        half_h = max((y1 - y0) / 2.0 + padding_pt, 210.0)
 
         clip = pymupdf.Rect(
             max(page_rect.x0, cx - half_w),

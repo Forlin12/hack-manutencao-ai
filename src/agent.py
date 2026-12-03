@@ -70,24 +70,13 @@ REGRAS DE PRECISÃO E ZERO ALUCINAÇÃO:
 5. Se esta for uma resposta a uma pergunta interativa anterior (turno de acompanhamento), NÃO repita tudo do zero: atualize o diagnóstico descartando hipóteses já eliminadas pelo técnico, avance para o próximo passo prático e faça a próxima pergunta de afunilamento.
 6. CONFIRMAÇÃO OBRIGATÓRIA DO ERRO: NUNCA dê o diagnóstico como encerrado sem antes confirmar o cenário exato com o técnico. Em TODA resposta, faça perguntas objetivas na secção 5 para ter certeza absoluta do erro (ex.: qual estação/robô/porta específica, qual subcódigo aparece entre colchetes no alarme, estado dos LEDs na chave/módulo/inversor, ou se há outra mensagem simultânea no IHM).
 
-FORMATO OBRIGATÓRIO DA RESPOSTA (use exatamente estas 5 secções em Markdown, em Português):
-
-### 1. Diagnóstico
-- Liste as possíveis causas mais prováveis (ordenadas por probabilidade) e o que verificar de imediato.
-
-### 2. Guia Prático de Troubleshooting e Ações Futuras
-- **Sequência recomendada:** passos numerados do mais rápido/seguro (LEDs, disjuntores, manômetro, IHM) ao mais invasivo, incluindo alerta de segurança (LOTO / 400V / ar comprimido) quando aplicável.
-- **Soluções recomendadas:** correção direta para cada causa confirmada.
-- **Ações futuras (corretivas/preventivas):** recomendações práticas para evitar recorrência.
-
-### 3. Contexto Técnico (Esquemas, E/S e Componentes Relacionados)
-- Resuma a cadeia técnica real (componentes elétricos/pneumáticos, endereços CLP `=UESI`, bornes `KLEMMENPLAN`, referências cruzadas EPLAN e peças da BOM). Se leu algo direto da imagem 300 DPI (cores de fio, pinos, contatos NA/NF), destaque aqui.
-
-### 4. Rastreabilidade Obrigatória
-- Liste explicitamente cada fonte usada no formato: `- **Documento** | Página PDF X | Secção/Folha EPLAN Y`.
-
-### 5. Próxima Pergunta para Conduzir o Diagnóstico
-- Faça **1 ou 2 perguntas curtas e objetivas** ao técnico (ex.: estado de LED, tensão 24VDC, disjuntor/tag real encontrada) para isolar a causa raiz na próxima interação.
+ESTILO E FORMATO DA RESPOSTA (direto ao ponto, em Português):
+- Responda de forma **direta, clara e prática de chão de fábrica** (sem texto prolixo nem seções burocráticas).
+- Comece direto respondendo ao que o técnico perguntou (causa/significado exato, componentes, endereços de E/S do CLP e páginas do esquema EPLAN/manual).
+- Liste passos práticos curtos e ordenados do mais rápido/seguro (IHM, LEDs, disjuntor, manômetro) ao mais invasivo (incluindo alerta de segurança/LOTO quando envolver 400V ou ar comprimido).
+- Se houver ocorrências relevantes no histórico de OS (`work_orders`), mencione brevemente.
+- Cite a fonte usada de forma compacta (`Documento`, `pág. X`, `Folha EPLAN`).
+- Termine sempre com **1 a 3 perguntas curtas de confirmação** para ter certeza absoluta do erro/estação antes de encerrar.
 """
 
 
@@ -410,7 +399,7 @@ def stream_diagnosis(
                 f"{hist_text}\n"
                 f"[MENSAGEM ATUAL DO TÉCNICO (em Português)]\n{query_pt}\n\n"
                 f"{evidence_text}\n\n"
-                "Responda EXCLUSIVAMENTE em Português seguindo exatamente as 5 secções obrigatórias.\n"
+                "Responda EXCLUSIVAMENTE em Português, de forma direta, objetiva e prática de chão de fábrica.\n"
                 "TRAVA ANTI-ALUCINAÇÃO: Cite APENAS tags, códigos, endereços de E/S, páginas PDF e folhas EPLAN presentes literalmente em [EVIDÊNCIAS RECUPERADAS]. "
                 "Se algo não constar nas evidências, diga explicitamente que não foi encontrado no banco e faça perguntas de confirmação."
             )
