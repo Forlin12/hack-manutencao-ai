@@ -564,6 +564,46 @@ def stream_diagnosis(
 
         return bundle, _gen_openai()
 
+    if resolved == "ollama":
+        def _gen_ollama() -> Generator[str, None, None]:
+            from openai import OpenAI
+
+            base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
+            client = OpenAI(base_url=base_url, api_key="ollama")
+            mdl = model_name or "qwen3.8"
+
+            messages: List[Dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT_PT}]
+            for m in history[-6:]:
+                messages.append({"role": m["role"], "content": m["content"][:700]})
+
+            user_text = (
+                f"[MENSAGEM ATUAL DO TÉCNICO]\n{query_pt}\n\n"
+                f"{evidence_text}\n\n"
+                "Responda EXCLUSIVAMENTE em Português, de forma direta, objetiva e prática de chão de fábrica.\n"
+                "TRAVA ANTI-ALUCINAÇÃO: Cite APENAS tags, códigos, endereços de E/S, páginas PDF e folhas EPLAN presentes literalmente em [EVIDÊNCIAS RECUPERADAS]. "
+                "Se algo não constar nas evidências, diga explicitamente que não foi encontrado no banco e faça perguntas de confirmação."
+            )
+            messages.append({"role": "user", "content": user_text})
+            try:
+                stream = client.chat.completions.create(
+                    model=mdl,
+                    messages=messages,
+                    temperature=0.0,
+                    stream=True,
+                )
+                for chunk in stream:
+                    delta = chunk.choices[0].delta.content if chunk.choices else None
+                    if delta:
+                        yield delta
+            except Exception as exc:
+                yield (
+                    f"> ⚠️ **Aviso do Ollama Local (`{mdl}`):** não foi possível conectar (`{exc}`). "
+                    "Respondendo no **Modo Local Estruturado**:\n\n"
+                    + _format_offline_fallback_pt(query_pt, bundle, show_banner=False)
+                )
+
+        return bundle, _gen_ollama()
+
     # Fallback local determinístico (0 ms de espera, 100% em Português)
     def _gen_offline() -> Generator[str, None, None]:
         yield _format_offline_fallback_pt(query_pt, bundle)

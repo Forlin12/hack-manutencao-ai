@@ -135,6 +135,7 @@ with st.sidebar:
         provider_label = st.selectbox(
             "Provedor",
             options=[
+                "Ollama (100% Local — qwen3.8)",
                 "Automático (.env ou Modo Local)",
                 "Google Gemini",
                 "OpenAI (GPT-4o / GPT-4o-mini)",
@@ -143,6 +144,7 @@ with st.sidebar:
             index=0,
         )
         provider_map = {
+            "Ollama (100% Local — qwen3.8)": "ollama",
             "Automático (.env ou Modo Local)": "auto",
             "Google Gemini": "gemini",
             "OpenAI (GPT-4o / GPT-4o-mini)": "openai",
@@ -152,7 +154,9 @@ with st.sidebar:
 
         api_key_input = ""
         model_name = None
-        if provider in ("auto", "gemini"):
+        if provider == "ollama":
+            model_name = st.text_input("Modelo Ollama", value="qwen3.8")
+        elif provider in ("auto", "gemini"):
             if provider == "gemini":
                 api_key_input = st.text_input(
                     "Chave Gemini",
@@ -195,11 +199,12 @@ with st.sidebar:
 # CABEÇALHO LIMPO + INDICADOR DE MOTOR ATIVO
 # =============================================================================
 has_key = bool(api_key_input or os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY"))
-engine_badge = (
-    f"<span class='status-pill status-online'>● IA Ativa ({model_name or 'Auto'})</span>"
-    if (provider != "offline" and has_key)
-    else "<span class='status-pill status-offline'>● Modo Local (Offline)</span>"
-)
+if provider == "ollama":
+    engine_badge = f"<span class='status-pill status-online'>● Ollama Local ({model_name or 'qwen3.8'})</span>"
+elif provider != "offline" and has_key:
+    engine_badge = f"<span class='status-pill status-online'>● IA Ativa ({model_name or 'Auto'})</span>"
+else:
+    engine_badge = "<span class='status-pill status-offline'>● Modo Local (Offline)</span>"
 
 hdr_l, hdr_r = st.columns([2, 3], vertical_alignment="center")
 with hdr_l:
