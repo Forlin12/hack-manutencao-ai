@@ -15,9 +15,9 @@ import sqlite3
 import unicodedata
 from typing import Any, Dict, List, Optional, Set
 
-from src.config import BASE_DIR, DB_PATH
+from src.config import DATA_DIR, DB_PATH
 
-MEMORY_IMAGES_DIR = BASE_DIR / "data" / "memory_images"
+MEMORY_IMAGES_DIR = DATA_DIR / "memory_images"
 
 STOPWORDS_PT = {
     "a", "o", "as", "os", "de", "da", "do", "das", "dos", "em", "na", "no", "nas", "nos",
