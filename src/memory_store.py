@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from contextlib import closing
 from datetime import datetime
+import hashlib
 from pathlib import Path
 import re
 import sqlite3
@@ -61,10 +62,12 @@ def ensure_memory_table(db_path: Path = DB_PATH) -> None:
             )
             """
         )
-        # Migração segura para bancos já existentes sem a coluna image_path
+        # Migração segura para bancos já existentes sem as colunas image_path / image_hash
         cols = {r[1] for r in conn.execute("PRAGMA table_info(resolved_cases)")}
         if "image_path" not in cols:
             conn.execute("ALTER TABLE resolved_cases ADD COLUMN image_path TEXT DEFAULT ''")
+        if "image_hash" not in cols:
+            conn.execute("ALTER TABLE resolved_cases ADD COLUMN image_hash TEXT DEFAULT ''")
         conn.execute(
             """
             CREATE VIRTUAL TABLE IF NOT EXISTS resolved_cases_fts USING fts5(
@@ -95,7 +98,9 @@ def save_resolved_case(
     now = datetime.now().strftime("%d/%m/%Y %H:%M")
 
     saved_img_path = ""
+    saved_img_hash = ""
     if image_bytes:
+        saved_img_hash = hashlib.sha256(image_bytes).hexdigest()
         MEMORY_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
         ext = image_ext if image_ext.startswith(".") else f".{image_ext}"
         if ext.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
@@ -118,6 +123,7 @@ def save_resolved_case(
                 SET answer = ?,
                     root_cause = CASE WHEN ? != '' THEN ? ELSE root_cause END,
                     image_path = CASE WHEN ? != '' THEN ? ELSE image_path END,
+                    image_hash = CASE WHEN ? != '' THEN ? ELSE image_hash END,
                     hit_count = hit_count + 1,
                     updated_at = ?
                 WHERE id = ?
@@ -128,6 +134,8 @@ def save_resolved_case(
                     root_cause.strip(),
                     saved_img_path,
                     saved_img_path,
+                    saved_img_hash,
+                    saved_img_hash,
                     now,
                     case_id,
                 ),
@@ -136,16 +144,41 @@ def save_resolved_case(
             cur = conn.execute(
                 """
                 INSERT INTO resolved_cases
-                    (question, question_norm, answer, root_cause, image_path, hit_count, created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+                    (question, question_norm, answer, root_cause, image_path, image_hash, hit_count, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?)
                 """,
-                (q_clean, q_norm, answer.strip(), root_cause.strip(), saved_img_path, now, now),
+                (q_clean, q_norm, answer.strip(), root_cause.strip(), saved_img_path, saved_img_hash, now, now),
             )
             case_id = int(cur.lastrowid)
 
         conn.execute("INSERT INTO resolved_cases_fts(resolved_cases_fts) VALUES('rebuild')")
         conn.commit()
     return case_id
+
+
+def find_resolved_case_by_image(image_bytes: bytes, db_path: Path = DB_PATH) -> Optional[Dict[str, Any]]:
+    """Reconhece instantaneamente (0 tokens) uma imagem já cadastrada em `resolved_cases` pelo hash SHA-256."""
+    if not image_bytes or not db_path.exists():
+        return None
+    ensure_memory_table(db_path)
+    img_hash = hashlib.sha256(image_bytes).hexdigest()
+    with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            "SELECT * FROM resolved_cases WHERE image_hash = ? LIMIT 1",
+            (img_hash,),
+        ).fetchone()
+        if row:
+            conn.execute(
+                "UPDATE resolved_cases SET hit_count = hit_count + 1 WHERE id = ?",
+                (row["id"],),
+            )
+            conn.commit()
+            res = dict(row)
+            res["hit_count"] = int(res.get("hit_count", 1)) + 1
+            res["match_score"] = 1.0
+            return res
+    return None
 
 
 def find_resolved_case(query_pt: str, db_path: Path = DB_PATH) -> Optional[Dict[str, Any]]:

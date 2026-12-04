@@ -18,7 +18,7 @@ from typing import Any, Dict, Generator, List, Optional
 from PIL import Image
 
 from src.config import SYSTEM_LANGUAGE_RULE
-from src.memory_store import find_resolved_case
+from src.memory_store import find_resolved_case, find_resolved_case_by_image
 from src.retriever import retrieve_context
 
 
@@ -403,14 +403,18 @@ def stream_diagnosis(
         max_crops=max_crops if use_visual_vlm else 0,
     )
 
-    # Memória de Casos Resolvidos (auto-realimentação com 0 tokens) — pula se o usuário anexou foto nova
-    if use_memory_cache and not history and not user_image_bytes:
-        cached_case = find_resolved_case(query_pt)
+    # Memória de Casos Resolvidos (auto-realimentação com 0 tokens — texto ou foto já cadastrada!)
+    if use_memory_cache:
+        cached_case = None
+        if user_image_bytes:
+            cached_case = find_resolved_case_by_image(user_image_bytes)
+        elif not history:
+            cached_case = find_resolved_case(query_pt)
         if cached_case:
             bundle["provider_used"] = "memoria_validada (0 tokens)"
             bundle["resolved_case"] = cached_case
             rc_note = (
-                f"\n\n> ✅ **Causa raiz confirmada em campo:** {cached_case['root_cause']}"
+                f"\n\n> ✅ **Observação / Causa raiz salva:** {cached_case['root_cause']}"
                 if cached_case.get("root_cause")
                 else ""
             )
