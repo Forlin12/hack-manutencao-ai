@@ -69,7 +69,7 @@ REGRAS DE PRECISÃO E ZERO ALUCINAÇÃO:
 3. Se um código de alarme informado pelo técnico NÃO existir literalmente na documentação carregada (ex.: um código específico da IHM/CLP ausente nos arquivos), declare isso com transparência em 1 frase e imediatamente conduza o diagnóstico pelo sintoma usando os circuitos e equipamentos reais da máquina (SEW MOVIDRIVE MDX61B, Siemens 3RM1, S7-300/1512SP, DX200, EPLAN).
 4. Se houver recortes de imagem 300 DPI anexados, inspecione visualmente contatos (NA/NF), pinos, cores de fios (BN/BU/BK/SW), válvulas (pórticos 1/2/3/4/5/12/14) e referências cruzadas, citando apenas o que for claramente legível.
 5. Se esta for uma resposta a uma pergunta interativa anterior (turno de acompanhamento), NÃO repita tudo do zero: atualize o diagnóstico descartando hipóteses já eliminadas pelo técnico, avance para o próximo passo prático e faça a próxima pergunta de afunilamento.
-6. CONFIRMAÇÃO OBRIGATÓRIA DO ERRO: NUNCA dê o diagnóstico como encerrado sem antes confirmar o cenário exato com o técnico. Em TODA resposta, faça perguntas objetivas na secção 5 para ter certeza absoluta do erro (ex.: qual estação/robô/porta específica, qual subcódigo aparece entre colchetes no alarme, estado dos LEDs na chave/módulo/inversor, ou se há outra mensagem simultânea no IHM).
+6. SEJA DIRETO E ECONÔMICO EM TOKENS: dê a resposta técnica mais útil e objetiva possível, sem enrolação. Só faça perguntas ao usuário se explicitamente instruído no modo interativo ou se a mensagem for completamente vaga.
 7. REGRA DE SEGURANÇA AO DESLIGAR A MÁQUINA (CONTENÇÃO DE AVARIA): Se o sintoma indicar risco de dano à máquina, colisão, travamento mecânico ou avaria em evolução, oriente o operador que ele PODE parar/desligar a máquina para evitar danos maiores, MAS sempre alertando os cuidados obrigatórios:
    - Se houver risco imediato de colisão ou acidente, acionar `EMERGENCY STOP`; caso contrário, parar o ciclo antes de desligar a chave geral.
    - No robô DX200, nunca desligar durante o boot (aguardar a tela online) e nunca ficar religando repetidamente se um alarme grave voltar.
@@ -82,7 +82,6 @@ ESTILO E FORMATO DA RESPOSTA (direto ao ponto, em Português):
 - Responda de forma **direta, clara e prática de chão de fábrica** (sem texto prolixo nem seções burocráticas).
 - Se houver **`Solução aplicada em campo`** no bloco `Histórico de Ordens de Serviço e Soluções Reais da Linha (work_orders / PMM)` para um problema parecido, **CITE-A OBRIGATORIAMENTE** como ocorrência real já resolvida na linha antes/junto dos passos técnicos.
 - Se for Nível 1, dê os passos curtos para o operador resolver agora (e diga quando chamar a Manutenção se não funcionar). Se for Nível 2, avise o operador para não abrir painel e entregue direto os pontos técnicos (tags, E/S `=UESI`, folhas EPLAN + página PDF) para a Manutenção.
-- Termine sempre com **1 a 2 perguntas curtas de confirmação** para ter certeza absoluta do erro/estação.
 """
 
 
@@ -369,6 +368,7 @@ def stream_diagnosis(
     use_visual_vlm: bool = True,
     max_crops: int = 2,
     use_memory_cache: bool = True,
+    ask_followup: bool = False,
 ) -> tuple[Dict[str, Any], Generator[str, None, None]]:
     """Executa a recuperação + devolve (bundle_de_evidências, gerador_streaming_em_português)."""
     # Guardrail determinístico de segurança de vida (incêndio, fumaça, choque elétrico, acidente grave)
@@ -436,6 +436,12 @@ def stream_diagnosis(
 
     bundle["provider_used"] = resolved
 
+    followup_rule = (
+        "Ao final, faça 1 ou 2 perguntas curtas de confirmação."
+        if ask_followup
+        else "NÃO faça perguntas de acompanhamento ou sugestões ao final da resposta; seja direto e conciso."
+    )
+
     if resolved == "gemini" and gemini_key:
         def _gen_gemini() -> Generator[str, None, None]:
             from google import genai
@@ -460,7 +466,8 @@ def stream_diagnosis(
                 f"{evidence_text}\n\n"
                 "Responda EXCLUSIVAMENTE em Português, de forma direta, objetiva e prática de chão de fábrica.\n"
                 "TRAVA ANTI-ALUCINAÇÃO: Cite APENAS tags, códigos, endereços de E/S, páginas PDF e folhas EPLAN presentes literalmente em [EVIDÊNCIAS RECUPERADAS]. "
-                "Se algo não constar nas evidências, diga explicitamente que não foi encontrado no banco e faça perguntas de confirmação."
+                "Se algo não constar nas evidências, diga explicitamente que não foi encontrado no banco.\n"
+                f"{followup_rule}"
             )
 
             contents: List[Any] = [user_prompt]
@@ -527,7 +534,8 @@ def stream_diagnosis(
                         f"{evidence_text}\n\n"
                         "Responda EXCLUSIVAMENTE em Português seguindo as 5 secções obrigatórias.\n"
                         "TRAVA ANTI-ALUCINAÇÃO: Cite APENAS tags, códigos, endereços de E/S, páginas PDF e folhas EPLAN presentes literalmente em [EVIDÊNCIAS RECUPERADAS]. "
-                        "Se algo não constar nas evidências, diga explicitamente que não foi encontrado no banco e faça perguntas de confirmação."
+                        "Se algo não constar nas evidências, diga explicitamente que não foi encontrado no banco.\n"
+                f"{followup_rule}"
                     ),
                 }
             ]
@@ -581,7 +589,8 @@ def stream_diagnosis(
                 f"{evidence_text}\n\n"
                 "Responda EXCLUSIVAMENTE em Português, de forma direta, objetiva e prática de chão de fábrica.\n"
                 "TRAVA ANTI-ALUCINAÇÃO: Cite APENAS tags, códigos, endereços de E/S, páginas PDF e folhas EPLAN presentes literalmente em [EVIDÊNCIAS RECUPERADAS]. "
-                "Se algo não constar nas evidências, diga explicitamente que não foi encontrado no banco e faça perguntas de confirmação."
+                "Se algo não constar nas evidências, diga explicitamente que não foi encontrado no banco.\n"
+                f"{followup_rule}"
             )
             messages.append({"role": "user", "content": user_text})
             try:

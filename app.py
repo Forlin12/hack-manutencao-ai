@@ -211,6 +211,7 @@ with st.sidebar:
             model_name = st.selectbox("Modelo OpenAI", ["gpt-4o-mini", "gpt-4o"], index=0)
 
         use_visual_vlm = st.toggle("Leitura visual EPLAN (VLM — mais lento)", value=False)
+        ask_followup = st.toggle("Sugerir perguntas de confirmação", value=False)
         max_crops = st.slider("Máx. anexos VLM", 1, 3, 2) if use_visual_vlm else 0
 
     with st.expander("🗄️ Base indexada", expanded=False):
@@ -485,6 +486,7 @@ if user_input:
             use_visual_vlm=use_visual_vlm,
             max_crops=max_crops,
             use_memory_cache=use_cache_now,
+            ask_followup=ask_followup,
         )
 
         def _stream_with_status() -> Generator[str, None, None]:
