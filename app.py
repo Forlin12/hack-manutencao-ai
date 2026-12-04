@@ -15,7 +15,13 @@ import streamlit as st
 from src.agent import stream_diagnosis
 from src.config import CROPS_DIR, DB_PATH
 from src.eplan_cropper import render_eplan_full_page
-from src.memory_store import count_resolved_cases, save_resolved_case
+from src.memory_store import (
+    count_resolved_cases,
+    delete_resolved_case,
+    list_resolved_cases,
+    save_resolved_case,
+    update_resolved_root_cause,
+)
 from src.shift_tracker import (
     build_shift_handover_report,
     format_duration,
@@ -249,6 +255,31 @@ with st.sidebar:
             )
         else:
             st.caption("Nenhuma parada encerrada ainda. O tempo é gravado ao resolver ou abrir uma nova conversa.")
+
+    saved_cases = list_resolved_cases(limit=30)
+    with st.expander(f"🧠 Gerenciar Memória ({len(saved_cases)})", expanded=False):
+        if not saved_cases:
+            st.caption("Nenhum caso salvo ainda. Use '✅ Resolveu? Salvar na Memória' após uma resposta.")
+        else:
+            for c in saved_cases:
+                st.markdown(f"**#{c['id']}** · `{c['question'][:48]}` *(usado {c['hit_count']}x)*")
+                new_rc = st.text_input(
+                    "Causa raiz",
+                    value=c.get("root_cause") or "",
+                    key=f"mem_rc_{c['id']}",
+                    label_visibility="collapsed",
+                    placeholder="Causa raiz (opcional)",
+                )
+                b_save, b_del = st.columns(2)
+                with b_save:
+                    if st.button("💾 Atualizar", key=f"mem_upd_{c['id']}", use_container_width=True):
+                        update_resolved_root_cause(c["id"], new_rc)
+                        st.rerun()
+                with b_del:
+                    if st.button("🗑️ Apagar", key=f"mem_del_{c['id']}", use_container_width=True):
+                        delete_resolved_case(c["id"])
+                        st.rerun()
+                st.divider()
 
 # =============================================================================
 # CABEÇALHO LIMPO + INDICADOR DE MOTOR ATIVO

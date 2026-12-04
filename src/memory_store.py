@@ -13,7 +13,7 @@ from pathlib import Path
 import re
 import sqlite3
 import unicodedata
-from typing import Any, Dict, Optional, Set
+from typing import Any, Dict, List, Optional, Set
 
 from src.config import DB_PATH
 
@@ -199,3 +199,43 @@ def count_resolved_cases(db_path: Path = DB_PATH) -> int:
     ensure_memory_table(db_path)
     with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
         return int(conn.execute("SELECT count(*) FROM resolved_cases").fetchone()[0])
+
+
+def list_resolved_cases(limit: int = 50, db_path: Path = DB_PATH) -> List[Dict[str, Any]]:
+    """Lista os casos salvos na memória validada (mais recentes primeiro)."""
+    if not db_path.exists():
+        return []
+    ensure_memory_table(db_path)
+    with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            "SELECT id, question, root_cause, hit_count, updated_at FROM resolved_cases ORDER BY id DESC LIMIT ?",
+            (limit,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+
+
+def delete_resolved_case(case_id: int, db_path: Path = DB_PATH) -> None:
+    """Remove um caso da memória validada e reconstrói o índice FTS5."""
+    if not db_path.exists():
+        return
+    ensure_memory_table(db_path)
+    with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
+        conn.execute("DELETE FROM resolved_cases WHERE id = ?", (int(case_id),))
+        conn.execute("INSERT INTO resolved_cases_fts(resolved_cases_fts) VALUES('rebuild')")
+        conn.commit()
+
+
+def update_resolved_root_cause(case_id: int, root_cause: str, db_path: Path = DB_PATH) -> None:
+    """Atualiza a causa raiz de um caso salvo e reconstrói o índice FTS5."""
+    if not db_path.exists():
+        return
+    ensure_memory_table(db_path)
+    now = datetime.now().strftime("%d/%m/%Y %H:%M")
+    with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
+        conn.execute(
+            "UPDATE resolved_cases SET root_cause = ?, updated_at = ? WHERE id = ?",
+            ((root_cause or "").strip(), now, int(case_id)),
+        )
+        conn.execute("INSERT INTO resolved_cases_fts(resolved_cases_fts) VALUES('rebuild')")
+        conn.commit()
