@@ -263,7 +263,8 @@ with st.sidebar:
             st.caption("Nenhum caso salvo ainda. Use '✅ Resolveu? Salvar na Memória' após uma resposta.")
         else:
             for c in saved_cases:
-                st.markdown(f"**#{c['id']}** · `{c['question'][:48]}` *(usado {c['hit_count']}x)*")
+                has_img = " 📷" if c.get("image_path") and Path(c["image_path"]).exists() else ""
+                st.markdown(f"**#{c['id']}** · `{c['question'][:45]}` *(usado {c['hit_count']}x)*{has_img}")
                 new_rc = st.text_input(
                     "Causa raiz",
                     value=c.get("root_cause") or "",
@@ -333,6 +334,15 @@ def render_evidence_panel(
     prov = bundle.get("provider_used", "offline").upper()
     st.caption(f"⚡ Banco: {tm.get('db_search_ms', 0)} ms · 🧠 Motor: {prov}")
 
+    if bundle.get("resolved_case"):
+        rc_img = bundle["resolved_case"].get("image_path") or ""
+        if rc_img and Path(rc_img).exists():
+            st.image(
+                rc_img,
+                caption="📷 Imagem anexada à solução na Memória Validada",
+                use_container_width=True,
+            )
+
     if bundle.get("resolved_case") and user_question:
         if st.button("🔄 Gerar nova resposta com a IA (ignorar memória)", key=f"retry_ai_{key_prefix}"):
             st.session_state.retry_without_cache = user_question
@@ -348,11 +358,20 @@ def render_evidence_panel(
                     placeholder="Ex.: sensor da lingueta T2 obstruído, limpei e voltou",
                     key=f"rc_in_{key_prefix}",
                 )
+                up_img = st.file_uploader(
+                    "📷 Anexar imagem da solução / sensor / ajuste (opcional)",
+                    type=["png", "jpg", "jpeg", "webp"],
+                    key=f"mem_img_{key_prefix}",
+                )
                 if st.button("💾 Salvar caso resolvido", key=f"save_mem_{key_prefix}"):
+                    img_bytes = up_img.getvalue() if up_img is not None else None
+                    img_ext = Path(up_img.name).suffix if up_img is not None else ".png"
                     save_resolved_case(
                         question=user_question,
                         answer=assistant_answer,
                         root_cause=rc_in,
+                        image_bytes=img_bytes,
+                        image_ext=img_ext,
                     )
                     if st.session_state.incident_start_ts and not st.session_state.incident_logged:
                         record_incident(

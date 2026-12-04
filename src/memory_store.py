@@ -15,7 +15,9 @@ import sqlite3
 import unicodedata
 from typing import Any, Dict, List, Optional, Set
 
-from src.config import DB_PATH
+from src.config import BASE_DIR, DB_PATH
+
+MEMORY_IMAGES_DIR = BASE_DIR / "data" / "memory_images"
 
 STOPWORDS_PT = {
     "a", "o", "as", "os", "de", "da", "do", "das", "dos", "em", "na", "no", "nas", "nos",
@@ -52,12 +54,17 @@ def ensure_memory_table(db_path: Path = DB_PATH) -> None:
                 question_norm TEXT NOT NULL,
                 answer TEXT NOT NULL,
                 root_cause TEXT DEFAULT '',
+                image_path TEXT DEFAULT '',
                 hit_count INTEGER DEFAULT 1,
                 created_at TEXT NOT NULL,
                 updated_at TEXT NOT NULL
             )
             """
         )
+        # Migração segura para bancos já existentes sem a coluna image_path
+        cols = {r[1] for r in conn.execute("PRAGMA table_info(resolved_cases)")}
+        if "image_path" not in cols:
+            conn.execute("ALTER TABLE resolved_cases ADD COLUMN image_path TEXT DEFAULT ''")
         conn.execute(
             """
             CREATE VIRTUAL TABLE IF NOT EXISTS resolved_cases_fts USING fts5(
@@ -77,13 +84,26 @@ def save_resolved_case(
     question: str,
     answer: str,
     root_cause: str = "",
+    image_bytes: Optional[bytes] = None,
+    image_ext: str = ".png",
     db_path: Path = DB_PATH,
 ) -> int:
-    """Salva (ou atualiza) um caso resolvido na memória do SQLite."""
+    """Salva (ou atualiza) um caso resolvido na memória do SQLite, com foto opcional."""
     ensure_memory_table(db_path)
     q_clean = (question or "").strip()
     q_norm = _normalize_text(q_clean)
     now = datetime.now().strftime("%d/%m/%Y %H:%M")
+
+    saved_img_path = ""
+    if image_bytes:
+        MEMORY_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
+        ext = image_ext if image_ext.startswith(".") else f".{image_ext}"
+        if ext.lower() not in (".png", ".jpg", ".jpeg", ".webp"):
+            ext = ".png"
+        fname = f"case_{datetime.now().strftime('%Y%m%d_%H%M%S_%f')}{ext.lower()}"
+        out_img = MEMORY_IMAGES_DIR / fname
+        out_img.write_bytes(image_bytes)
+        saved_img_path = str(out_img)
 
     with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
         existing = conn.execute(
@@ -95,19 +115,31 @@ def save_resolved_case(
             conn.execute(
                 """
                 UPDATE resolved_cases
-                SET answer = ?, root_cause = CASE WHEN ? != '' THEN ? ELSE root_cause END,
-                    hit_count = hit_count + 1, updated_at = ?
+                SET answer = ?,
+                    root_cause = CASE WHEN ? != '' THEN ? ELSE root_cause END,
+                    image_path = CASE WHEN ? != '' THEN ? ELSE image_path END,
+                    hit_count = hit_count + 1,
+                    updated_at = ?
                 WHERE id = ?
                 """,
-                (answer.strip(), root_cause.strip(), root_cause.strip(), now, case_id),
+                (
+                    answer.strip(),
+                    root_cause.strip(),
+                    root_cause.strip(),
+                    saved_img_path,
+                    saved_img_path,
+                    now,
+                    case_id,
+                ),
             )
         else:
             cur = conn.execute(
                 """
-                INSERT INTO resolved_cases (question, question_norm, answer, root_cause, hit_count, created_at, updated_at)
-                VALUES (?, ?, ?, ?, 1, ?, ?)
+                INSERT INTO resolved_cases
+                    (question, question_norm, answer, root_cause, image_path, hit_count, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, 1, ?, ?)
                 """,
-                (q_clean, q_norm, answer.strip(), root_cause.strip(), now, now),
+                (q_clean, q_norm, answer.strip(), root_cause.strip(), saved_img_path, now, now),
             )
             case_id = int(cur.lastrowid)
 
@@ -209,7 +241,8 @@ def list_resolved_cases(limit: int = 50, db_path: Path = DB_PATH) -> List[Dict[s
     with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
         conn.row_factory = sqlite3.Row
         rows = conn.execute(
-            "SELECT id, question, root_cause, hit_count, updated_at FROM resolved_cases ORDER BY id DESC LIMIT ?",
+            "SELECT id, question, root_cause, COALESCE(image_path, '') AS image_path, hit_count, updated_at "
+            "FROM resolved_cases ORDER BY id DESC LIMIT ?",
             (limit,),
         ).fetchall()
         return [dict(r) for r in rows]
@@ -221,6 +254,17 @@ def delete_resolved_case(case_id: int, db_path: Path = DB_PATH) -> None:
         return
     ensure_memory_table(db_path)
     with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
+        row = conn.execute(
+            "SELECT COALESCE(image_path, '') FROM resolved_cases WHERE id = ?",
+            (int(case_id),),
+        ).fetchone()
+        if row and row[0]:
+            img_f = Path(row[0])
+            if img_f.exists():
+                try:
+                    img_f.unlink()
+                except OSError:
+                    pass
         conn.execute("DELETE FROM resolved_cases WHERE id = ?", (int(case_id),))
         conn.execute("INSERT INTO resolved_cases_fts(resolved_cases_fts) VALUES('rebuild')")
         conn.commit()
