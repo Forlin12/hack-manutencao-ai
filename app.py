@@ -219,6 +219,11 @@ with st.sidebar:
             model_name = st.selectbox("Modelo OpenAI", ["gpt-4o-mini", "gpt-4o"], index=0)
 
         use_visual_vlm = st.toggle("Leitura visual EPLAN (VLM — mais lento)", value=False)
+        use_web_search = st.toggle(
+            "🌐 Pesquisa Online (Google Search — mais precisão em fotos)",
+            value=False,
+            help="Permite ao Gemini pesquisar datasheets/manuais online (IFM, Pilz, Festo, PAC3200). Se a cota de busca atingir 429, cai automaticamente para o modo normal.",
+        )
         ask_followup = st.toggle("Sugerir perguntas de confirmação", value=False)
         max_crops = st.slider("Máx. anexos VLM", 1, 3, 2) if use_visual_vlm else 0
 
@@ -591,6 +596,7 @@ if user_input:
             use_memory_cache=use_cache_now,
             ask_followup=ask_followup,
             user_image_bytes=photo_for_turn,
+            use_web_search=use_web_search,
         )
 
         def _stream_with_status() -> Generator[str, None, None]:

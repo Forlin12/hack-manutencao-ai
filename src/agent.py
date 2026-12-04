@@ -371,6 +371,7 @@ def stream_diagnosis(
     use_memory_cache: bool = True,
     ask_followup: bool = False,
     user_image_bytes: Optional[bytes] = None,
+    use_web_search: bool = False,
 ) -> tuple[Dict[str, Any], Generator[str, None, None]]:
     """Executa a recuperação + devolve (bundle_de_evidências, gerador_streaming_em_português)."""
     # Guardrail determinístico de segurança de vida (incêndio, fumaça, choque elétrico, acidente grave)
@@ -497,16 +498,32 @@ def stream_diagnosis(
             if mdl != "gemini-3.5-flash-lite":
                 models_to_try.append("gemini-3.5-flash-lite")
 
+            gen_cfg_kwargs: Dict[str, Any] = {
+                "system_instruction": SYSTEM_PROMPT_PT,
+                "temperature": 0.0,
+            }
+            if use_web_search:
+                gen_cfg_kwargs["tools"] = [types.Tool(google_search=types.GoogleSearch())]
+                contents.append(
+                    "PESQUISA ONLINE ATIVADA: Se houver um equipamento/modelo na foto ou na pergunta que não conste nos manuais locais "
+                    "(ex.: IFM, Pilz PNOZ, Festo, Siemens PAC3200), use o Google Search para confirmar o datasheet oficial, "
+                    "deixando claro o que veio do banco local e o que veio da busca online."
+                )
+
             last_exc: Optional[Exception] = None
-            for candidate_mdl in models_to_try:
+            attempts = [(m, use_web_search) for m in models_to_try]
+            if use_web_search:
+                attempts.extend((m, False) for m in models_to_try)
+
+            for candidate_mdl, try_search in attempts:
+                cfg_now = dict(gen_cfg_kwargs)
+                if not try_search:
+                    cfg_now.pop("tools", None)
                 try:
                     stream = client.models.generate_content_stream(
                         model=candidate_mdl,
                         contents=contents,
-                        config=types.GenerateContentConfig(
-                            system_instruction=SYSTEM_PROMPT_PT,
-                            temperature=0.0,
-                        ),
+                        config=types.GenerateContentConfig(**cfg_now),
                     )
                     for chunk in stream:
                         if getattr(chunk, "text", None):
@@ -517,8 +534,12 @@ def stream_diagnosis(
                 except Exception as exc:
                     last_exc = exc
                     err_s = str(exc)
-                    # Só tenta modelo reserva se ainda não enviou texto e for erro de sobrecarga/indisponibilidade
-                    if yielded_any or ("503" not in err_s and "UNAVAILABLE" not in err_s and "429" not in err_s):
+                    if yielded_any or (
+                        not try_search
+                        and "503" not in err_s
+                        and "UNAVAILABLE" not in err_s
+                        and "429" not in err_s
+                    ):
                         break
 
             if last_exc is not None and not yielded_any:
