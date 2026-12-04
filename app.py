@@ -19,34 +19,72 @@ from src.memory_store import count_resolved_cases, save_resolved_case
 
 load_dotenv()
 
+LOGO_PATH = Path(__file__).resolve().parent / "assets" / "forvia_logo.png"
+
 st.set_page_config(
-    page_title="Assistente RC1-50P-16001",
+    page_title="FORVIA Faurecia — Assistente RC1-50P-16001",
     page_icon="🔧",
     layout="centered",
     initial_sidebar_state="collapsed",
 )
 
-# Estilo minimalista industrial (compatível com tema claro e escuro)
+# Estilo minimalista corporativo FORVIA Faurecia (#0025C9 Azul + #E4002B Vermelho + Branco)
 st.markdown(
     """
     <style>
     .block-container {
-        max-width: 860px;
-        padding-top: 1.5rem;
+        max-width: 880px;
+        padding-top: 1.4rem;
         padding-bottom: 2.5rem;
+    }
+    .forvia-bar {
+        height: 4px;
+        border-radius: 4px;
+        background: linear-gradient(90deg, #0025C9 0%, #0025C9 88%, #E4002B 88%, #E4002B 100%);
+        margin: 0.5rem 0 0.85rem 0;
     }
     .status-pill {
         display: inline-block;
-        padding: 0.18rem 0.6rem;
+        padding: 0.2rem 0.65rem;
         border-radius: 999px;
         font-size: 0.78rem;
         font-weight: 600;
-        background: rgba(100, 116, 139, 0.18);
+        background: #EEF2FF;
+        color: #0025C9;
+        border: 1px solid #D6E0FF;
         margin-right: 0.35rem;
         margin-bottom: 0.25rem;
     }
-    .status-online { color: #22c55e; }
-    .status-offline { color: #f59e0b; }
+    .status-online {
+        background: #ECFDF5;
+        color: #15803D;
+        border-color: #BBF7D0;
+    }
+    .status-offline {
+        background: #FFF7ED;
+        color: #C2410C;
+        border-color: #FED7AA;
+    }
+    .status-level2 {
+        background: #FFF1F2;
+        color: #E4002B;
+        border-color: #FECDD3;
+    }
+    div.stButton > button {
+        border-radius: 8px;
+        border: 1px solid #C7D4FF;
+        color: #0025C9;
+        font-weight: 600;
+    }
+    div.stButton > button:hover {
+        border-color: #0025C9;
+        background-color: #EEF2FF;
+        color: #001B94;
+    }
+    [data-testid="stChatInput"] textarea:focus {
+        border-color: #0025C9 !important;
+        box-shadow: 0 0 0 1px #0025C9 !important;
+    }
     </style>
     """,
     unsafe_allow_html=True,
@@ -83,8 +121,9 @@ if "retry_without_cache" not in st.session_state:
 # BARRA LATERAL MINIMALISTA
 # =============================================================================
 with st.sidebar:
-    st.title("🔧 RC1-50P-16001")
-    st.caption("ROHRKAT-ANLAGE · Assistente de Manutenção")
+    if LOGO_PATH.exists():
+        st.image(str(LOGO_PATH), width=170)
+    st.markdown("**RC1-50P-16001** · Assistente de Manutenção")
 
     if st.button("🔄 Nova Conversa", use_container_width=True):
         st.session_state.messages = []
@@ -162,11 +201,25 @@ engine_badge = (
     else "<span class='status-pill status-offline'>● Modo Local (Offline)</span>"
 )
 
-st.markdown("### 🔧 Assistente RC1-50P-16001")
+hdr_l, hdr_r = st.columns([2, 3], vertical_alignment="center")
+with hdr_l:
+    if LOGO_PATH.exists():
+        st.image(str(LOGO_PATH), width=190)
+    else:
+        st.markdown("### FORVIA faurecia")
+with hdr_r:
+    st.markdown(
+        "<div style='text-align:right; color:#0025C9; font-weight:700; font-size:1.05rem;'>"
+        "Assistente de Manutenção · RC1-50P-16001"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+st.markdown("<div class='forvia-bar'></div>", unsafe_allow_html=True)
 st.markdown(
     f"{engine_badge}"
     "<span class='status-pill'>🟢 Nível 1: Operador</span>"
-    "<span class='status-pill'>🔴 Nível 2: Manutenção</span>",
+    "<span class='status-pill status-level2'>🔴 Nível 2: Manutenção</span>",
     unsafe_allow_html=True,
 )
 st.caption("Descreva o problema ou código de erro. O assistente indica a solução e se o operador resolve ou se deve chamar a manutenção.")
