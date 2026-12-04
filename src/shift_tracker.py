@@ -144,3 +144,61 @@ def build_shift_handover_report(incidents: List[Dict[str, Any]], hist_avg_min: f
             f"{inc['symptom']}{rc}"
         )
     return "\n".join(lines)
+
+
+def get_top_critical_problems(limit: int = 6, db_path: Path = DB_PATH) -> Dict[str, Any]:
+    """Retorna os maiores ofensores de tempo de parada (Pareto) a partir de `work_orders`."""
+    if not db_path.exists():
+        return {"by_subsystem": [], "top_events": []}
+    with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
+        conn.row_factory = sqlite3.Row
+        has_wo = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='work_orders'"
+        ).fetchone()
+        if not has_wo:
+            return {"by_subsystem": [], "top_events": []}
+
+        sub_labels = {
+            "pneumatica": "Ar / Pneumática",
+            "embrulho_napa": "Embrulho / Napa",
+            "borries_gravadora": "Gravadora Borries",
+            "robo_dx200": "Robôs DX200",
+            "empurrador_nio": "Empurrador NIO",
+            "gbd_medidora": "Medidora GBD",
+            "seguranca_energia": "Segurança / Energia",
+            "alimentacao_tubo": "Alimentação Tubo",
+            "robo_ou_ciclo_clp": "Ciclo / CLP",
+            "nao_mapeado": "Outros / Sem alarme",
+        }
+        sub_rows = conn.execute(
+            """
+            SELECT subsystem, COUNT(*) AS qty, SUM(breakdown_min) AS total_min
+            FROM work_orders
+            WHERE breakdown_min > 0 AND subsystem NOT IN ('preventiva_ou_operacao', 'pmm_historico')
+            GROUP BY subsystem
+            ORDER BY total_min DESC
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+        by_sub = [
+            {
+                "Subsistema": sub_labels.get(r["subsystem"], r["subsystem"]),
+                "Horas": round((r["total_min"] or 0) / 60.0, 1),
+                "Minutos": int(r["total_min"] or 0),
+                "OS": int(r["qty"] or 0),
+            }
+            for r in sub_rows
+        ]
+
+        ev_rows = conn.execute(
+            """
+            SELECT occurred_at, description, breakdown_min
+            FROM work_orders
+            WHERE breakdown_min > 0 AND subsystem != 'preventiva_ou_operacao'
+            ORDER BY breakdown_min DESC
+            LIMIT 5
+            """
+        ).fetchall()
+        top_ev = [dict(r) for r in ev_rows]
+        return {"by_subsystem": by_sub, "top_events": top_ev}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from contextlib import closing
+import hashlib
 import os
 import sqlite3
 import time
@@ -12,7 +13,7 @@ from typing import Generator
 from dotenv import load_dotenv
 import streamlit as st
 
-from src.agent import stream_diagnosis
+from src.agent import stream_diagnosis, transcribe_audio_pt
 from src.config import CROPS_DIR, DB_PATH
 from src.eplan_cropper import render_eplan_full_page
 from src.memory_store import (
@@ -27,6 +28,7 @@ from src.shift_tracker import (
     format_duration,
     get_historical_avg_min,
     get_recent_incidents,
+    get_top_critical_problems,
     record_incident,
 )
 
@@ -137,6 +139,12 @@ if "incident_level" not in st.session_state:
     st.session_state.incident_level = "Nível 1 (Operador)"
 if "incident_logged" not in st.session_state:
     st.session_state.incident_logged = False
+if "last_audio_hash" not in st.session_state:
+    st.session_state.last_audio_hash = ""
+if "pending_photo_bytes" not in st.session_state:
+    st.session_state.pending_photo_bytes = None
+if "pending_voice_text" not in st.session_state:
+    st.session_state.pending_voice_text = None
 
 # =============================================================================
 # BARRA LATERAL MINIMALISTA
@@ -282,6 +290,22 @@ with st.sidebar:
                         delete_resolved_case(c["id"])
                         st.rerun()
                 st.divider()
+
+    with st.expander("🔥 Top Problemas Mais Sérios", expanded=False):
+        top_data = get_top_critical_problems(limit=6)
+        by_sub = top_data.get("by_subsystem", [])
+        top_ev = top_data.get("top_events", [])
+        if by_sub:
+            st.caption("**Horas de parada por subsistema (Pareto OS):**")
+            chart_dict = {item["Subsistema"]: item["Horas"] for item in by_sub}
+            st.bar_chart(chart_dict, horizontal=True, color="#0025C9")
+        if top_ev:
+            st.caption("**Top 5 maiores paradas individuais:**")
+            for idx_e, ev in enumerate(top_ev, 1):
+                hrs = round((ev["breakdown_min"] or 0) / 60.0, 1)
+                st.caption(f"{idx_e}. **{ev['breakdown_min']} min** ({hrs}h) — {ev['description']}")
+        if not by_sub and not top_ev:
+            st.caption("Sem dados de parada em `work_orders`.")
 
 # =============================================================================
 # CABEÇALHO LIMPO + INDICADOR DE MOTOR ATIVO
@@ -456,6 +480,8 @@ def render_evidence_panel(
 # Renderiza histórico da conversa
 for idx_m, msg in enumerate(st.session_state.messages):
     with st.chat_message(msg["role"]):
+        if msg.get("user_image"):
+            st.image(msg["user_image"], width=280, caption="📷 Foto enviada")
         st.markdown(msg["content"])
         if msg["role"] == "assistant" and msg.get("bundle"):
             prev_q = (
@@ -470,9 +496,63 @@ for idx_m, msg in enumerate(st.session_state.messages):
                 assistant_answer=msg["content"],
             )
 
+# Barra compacta opcional de Foto (Tela/LED/Peça) e Voz
+attached_photo_bytes = None
+with st.expander("📸 Enviar Foto (Tela / LED / Peça) · 🎤 Falar por Voz", expanded=False):
+    tab_photo, tab_voice = st.tabs(["📸 Foto", "🎤 Voz"])
+    with tab_photo:
+        use_cam = st.toggle("Usar câmera do dispositivo", value=False, key="toggle_cam")
+        if use_cam:
+            cam_file = st.camera_input("Tire foto da tela, LED ou peça", key="cam_input")
+            if cam_file is not None:
+                attached_photo_bytes = cam_file.getvalue()
+        else:
+            up_file = st.file_uploader(
+                "Selecione foto da tela, LED, inversor ou peça",
+                type=["png", "jpg", "jpeg", "webp"],
+                key="chat_photo_up",
+            )
+            if up_file is not None:
+                attached_photo_bytes = up_file.getvalue()
+
+        if attached_photo_bytes:
+            st.image(attached_photo_bytes, width=240)
+            if st.button("📤 Analisar esta foto agora", key="btn_send_photo"):
+                st.session_state.pending_photo_bytes = attached_photo_bytes
+                st.session_state.pending_voice_text = "Analise esta foto da máquina (tela/LED/peça) e diga o problema e a solução."
+                st.rerun()
+
+    with tab_voice:
+        audio_val = st.audio_input("Clique no microfone e fale o problema em Português", key="voice_in")
+        if audio_val is not None:
+            raw_audio = audio_val.getvalue()
+            ahash = hashlib.md5(raw_audio).hexdigest()
+            if ahash != st.session_state.last_audio_hash:
+                st.session_state.last_audio_hash = ahash
+                with st.spinner("🎤 Transcrevendo áudio..."):
+                    try:
+                        spoken = transcribe_audio_pt(
+                            raw_audio,
+                            provider=provider,
+                            api_key=api_key_input or None,
+                        )
+                        if spoken:
+                            st.session_state.pending_voice_text = spoken
+                            st.rerun()
+                    except Exception as exc:
+                        st.error(f"Não foi possível transcrever o áudio: {exc}")
+
 # Campo principal de chat
 user_input = st.chat_input("Descreva o problema, alarme ou tag...")
 use_cache_now = True
+photo_for_turn = attached_photo_bytes
+
+if st.session_state.pending_voice_text:
+    user_input = st.session_state.pending_voice_text
+    st.session_state.pending_voice_text = None
+if st.session_state.pending_photo_bytes:
+    photo_for_turn = st.session_state.pending_photo_bytes
+    st.session_state.pending_photo_bytes = None
 if st.session_state.retry_without_cache:
     user_input = st.session_state.retry_without_cache
     st.session_state.retry_without_cache = None
@@ -483,8 +563,12 @@ if user_input:
         st.session_state.incident_start_ts = time.time()
         st.session_state.incident_symptom = user_input
         st.session_state.incident_logged = False
-    st.session_state.messages.append({"role": "user", "content": user_input})
+    st.session_state.messages.append(
+        {"role": "user", "content": user_input, "user_image": photo_for_turn}
+    )
     with st.chat_message("user"):
+        if photo_for_turn:
+            st.image(photo_for_turn, width=280, caption="📷 Foto enviada")
         st.markdown(user_input)
 
     with st.chat_message("assistant"):
@@ -506,6 +590,7 @@ if user_input:
             max_crops=max_crops,
             use_memory_cache=use_cache_now,
             ask_followup=ask_followup,
+            user_image_bytes=photo_for_turn,
         )
 
         def _stream_with_status() -> Generator[str, None, None]:

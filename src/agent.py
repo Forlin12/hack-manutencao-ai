@@ -9,6 +9,7 @@ Suporta:
 from __future__ import annotations
 
 import base64
+import io
 import os
 import re
 from pathlib import Path
@@ -369,6 +370,7 @@ def stream_diagnosis(
     max_crops: int = 2,
     use_memory_cache: bool = True,
     ask_followup: bool = False,
+    user_image_bytes: Optional[bytes] = None,
 ) -> tuple[Dict[str, Any], Generator[str, None, None]]:
     """Executa a recuperação + devolve (bundle_de_evidências, gerador_streaming_em_português)."""
     # Guardrail determinístico de segurança de vida (incêndio, fumaça, choque elétrico, acidente grave)
@@ -401,8 +403,8 @@ def stream_diagnosis(
         max_crops=max_crops if use_visual_vlm else 0,
     )
 
-    # Memória de Casos Resolvidos (auto-realimentação com 0 tokens)
-    if use_memory_cache and not history:
+    # Memória de Casos Resolvidos (auto-realimentação com 0 tokens) — pula se o usuário anexou foto nova
+    if use_memory_cache and not history and not user_image_bytes:
         cached_case = find_resolved_case(query_pt)
         if cached_case:
             bundle["provider_used"] = "memoria_validada (0 tokens)"
@@ -471,6 +473,15 @@ def stream_diagnosis(
             )
 
             contents: List[Any] = [user_prompt]
+            if user_image_bytes:
+                try:
+                    contents.append(Image.open(io.BytesIO(user_image_bytes)))
+                    contents.append(
+                        "O operador/técnico anexou a FOTO acima (tela do IHM/robô, LED, inversor ou peça). "
+                        "Leia os códigos, textos, LEDs ou danos visíveis na imagem e combine com [EVIDÊNCIAS RECUPERADAS]."
+                    )
+                except Exception:
+                    pass
             if use_visual_vlm and bundle["crops"]:
                 for c in bundle["crops"][:max_crops]:
                     img_p = Path(c["image_path"])
@@ -539,6 +550,14 @@ def stream_diagnosis(
                     ),
                 }
             ]
+            if user_image_bytes:
+                b64_u = base64.b64encode(user_image_bytes).decode("ascii")
+                user_content.append(
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/jpeg;base64,{b64_u}", "detail": "high"},
+                    }
+                )
             if use_visual_vlm and bundle["crops"]:
                 for c in bundle["crops"][:max_crops]:
                     img_p = Path(c["image_path"])
@@ -618,3 +637,45 @@ def stream_diagnosis(
         yield _format_offline_fallback_pt(query_pt, bundle)
 
     return bundle, _gen_offline()
+
+
+def transcribe_audio_pt(
+    audio_bytes: bytes,
+    provider: str = "auto",
+    api_key: Optional[str] = None,
+) -> str:
+    """Transcreve áudio gravado pelo operador em Português usando Gemini ou OpenAI Whisper."""
+    gemini_key = api_key if provider == "gemini" else (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
+    openai_key = api_key if provider == "openai" else os.getenv("OPENAI_API_KEY")
+
+    if gemini_key and provider in ("auto", "gemini", "ollama"):
+        from google import genai
+        from google.genai import types
+
+        client = genai.Client(api_key=gemini_key)
+        part = types.Part.from_bytes(data=audio_bytes, mime_type="audio/wav")
+        prompt = (
+            "Transcreva fielmente em Português o que o operador de fábrica falou sobre o problema da máquina. "
+            "Retorne APENAS o texto transcrito, sem explicações."
+        )
+        for mdl in ("gemini-3.5-flash-lite", "gemini-4-hydrogen"):
+            try:
+                resp = client.models.generate_content(model=mdl, contents=[prompt, part])
+                txt = (getattr(resp, "text", "") or "").strip()
+                if txt:
+                    return txt
+            except Exception:
+                continue
+
+    if openai_key:
+        from openai import OpenAI
+
+        client = OpenAI(api_key=openai_key)
+        buf = io.BytesIO(audio_bytes)
+        buf.name = "audio.wav"
+        tr = client.audio.transcriptions.create(model="whisper-1", file=buf, language="pt")
+        return (getattr(tr, "text", "") or "").strip()
+
+    raise RuntimeError(
+        "Configure uma chave Gemini (`GEMINI_API_KEY`) ou OpenAI (`OPENAI_API_KEY`) no .env para transcrever voz."
+    )
