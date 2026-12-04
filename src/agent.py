@@ -17,6 +17,7 @@ from typing import Any, Dict, Generator, List, Optional
 from PIL import Image
 
 from src.config import SYSTEM_LANGUAGE_RULE
+from src.memory_store import find_resolved_case
 from src.retriever import retrieve_context
 
 
@@ -365,6 +366,7 @@ def stream_diagnosis(
     model_name: Optional[str] = None,
     use_visual_vlm: bool = True,
     max_crops: int = 2,
+    use_memory_cache: bool = True,
 ) -> tuple[Dict[str, Any], Generator[str, None, None]]:
     """Executa a recuperação + devolve (bundle_de_evidências, gerador_streaming_em_português)."""
     # Guardrail determinístico de segurança de vida (incêndio, fumaça, choque elétrico, acidente grave)
@@ -396,6 +398,25 @@ def stream_diagnosis(
         generate_crops=(use_visual_vlm and max_crops > 0),
         max_crops=max_crops if use_visual_vlm else 0,
     )
+
+    # Memória de Casos Resolvidos (auto-realimentação com 0 tokens)
+    if use_memory_cache and not history:
+        cached_case = find_resolved_case(query_pt)
+        if cached_case:
+            bundle["provider_used"] = "memoria_validada (0 tokens)"
+            bundle["resolved_case"] = cached_case
+            rc_note = (
+                f"\n\n> ✅ **Causa raiz confirmada em campo:** {cached_case['root_cause']}"
+                if cached_case.get("root_cause")
+                else ""
+            )
+            header = (
+                f"> 🧠 **Resposta da Memória Validada (0 tokens · usado {cached_case['hit_count']}x · salvo em {cached_case['updated_at']})**\n\n"
+            )
+            def _gen_memory() -> Generator[str, None, None]:
+                yield header + cached_case["answer"] + rc_note
+            return bundle, _gen_memory()
+
     evidence_text = format_evidence_for_llm(bundle)
 
     # Resolve provedor e chave API automaticamente

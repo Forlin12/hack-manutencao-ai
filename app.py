@@ -15,6 +15,7 @@ import streamlit as st
 from src.agent import stream_diagnosis
 from src.config import CROPS_DIR, DB_PATH
 from src.eplan_cropper import render_eplan_full_page
+from src.memory_store import count_resolved_cases, save_resolved_case
 
 load_dotenv()
 
@@ -75,6 +76,8 @@ def get_db_stats() -> dict:
 # Estado da sessão
 if "messages" not in st.session_state:
     st.session_state.messages = []
+if "retry_without_cache" not in st.session_state:
+    st.session_state.retry_without_cache = None
 
 # =============================================================================
 # BARRA LATERAL MINIMALISTA
@@ -143,7 +146,8 @@ with st.sidebar:
                 f"- **Alarmes DX200:** {stats['dx200']:,}\n"
                 f"- **Falhas SEW/3RM1/S7/Rittal:** {stats['drive_plc']}\n"
                 f"- **Manuais OEM:** {stats['oem_chunks']:,} trechos\n"
-                f"- **Ordens de Serviço:** {stats.get('work_orders', 0):,} OS"
+                f"- **Ordens de Serviço:** {stats.get('work_orders', 0):,} OS\n"
+                f"- **Memória Validada (0 tokens):** {count_resolved_cases()} casos"
             )
         else:
             st.error("Banco `data/maintenance.db` não encontrado.")
@@ -168,11 +172,40 @@ st.markdown(
 st.caption("Descreva o problema ou código de erro. O assistente indica a solução e se o operador resolve ou se deve chamar a manutenção.")
 
 
-def render_evidence_panel(bundle: dict, key_prefix: str) -> None:
-    """Exibe métricas compactas, visualizador EPLAN sob demanda e rastreabilidade."""
+def render_evidence_panel(
+    bundle: dict,
+    key_prefix: str,
+    user_question: str = "",
+    assistant_answer: str = "",
+) -> None:
+    """Exibe métricas compactas, memória de casos resolvidos, visualizador EPLAN e rastreabilidade."""
     tm = bundle.get("timing_ms", {})
     prov = bundle.get("provider_used", "offline").upper()
     st.caption(f"⚡ Banco: {tm.get('db_search_ms', 0)} ms · 🧠 Motor: {prov}")
+
+    if bundle.get("resolved_case") and user_question:
+        if st.button("🔄 Gerar nova resposta com a IA (ignorar memória)", key=f"retry_ai_{key_prefix}"):
+            st.session_state.retry_without_cache = user_question
+            st.rerun()
+    elif user_question and assistant_answer and bundle.get("provider_used") != "guardrail_emergencia":
+        saved_flag = f"saved_mem_{key_prefix}"
+        if st.session_state.get(saved_flag):
+            st.success("✅ Salvo na Memória Validada (próximas consultas iguais usarão 0 tokens).")
+        else:
+            with st.expander("✅ Resolveu? Salvar na Memória (0 tokens)", expanded=False):
+                rc_in = st.text_input(
+                    "O que resolveu na prática? (opcional)",
+                    placeholder="Ex.: sensor da lingueta T2 obstruído, limpei e voltou",
+                    key=f"rc_in_{key_prefix}",
+                )
+                if st.button("💾 Salvar caso resolvido", key=f"save_mem_{key_prefix}"):
+                    save_resolved_case(
+                        question=user_question,
+                        answer=assistant_answer,
+                        root_cause=rc_in,
+                    )
+                    st.session_state[saved_flag] = True
+                    st.rerun()
 
     pages = bundle.get("eplan_pages", [])
     if pages:
@@ -247,10 +280,25 @@ for idx_m, msg in enumerate(st.session_state.messages):
     with st.chat_message(msg["role"]):
         st.markdown(msg["content"])
         if msg["role"] == "assistant" and msg.get("bundle"):
-            render_evidence_panel(msg["bundle"], key_prefix=f"m{idx_m}")
+            prev_q = (
+                st.session_state.messages[idx_m - 1]["content"]
+                if idx_m > 0 and st.session_state.messages[idx_m - 1]["role"] == "user"
+                else ""
+            )
+            render_evidence_panel(
+                msg["bundle"],
+                key_prefix=f"m{idx_m}",
+                user_question=prev_q,
+                assistant_answer=msg["content"],
+            )
 
 # Campo principal de chat
 user_input = st.chat_input("Descreva o problema, alarme ou tag...")
+use_cache_now = True
+if st.session_state.retry_without_cache:
+    user_input = st.session_state.retry_without_cache
+    st.session_state.retry_without_cache = None
+    use_cache_now = False
 
 if user_input:
     st.session_state.messages.append({"role": "user", "content": user_input})
@@ -274,6 +322,7 @@ if user_input:
             model_name=model_name,
             use_visual_vlm=use_visual_vlm,
             max_crops=max_crops,
+            use_memory_cache=use_cache_now,
         )
 
         def _stream_with_status() -> Generator[str, None, None]:
@@ -289,7 +338,12 @@ if user_input:
         full_response = st.write_stream(_stream_with_status())
         elapsed_total = round(time.perf_counter() - t_resp0, 2)
         st.caption(f"⏱️ {elapsed_total}s")
-        render_evidence_panel(bundle, key_prefix=f"m{len(st.session_state.messages)}")
+        render_evidence_panel(
+            bundle,
+            key_prefix=f"m{len(st.session_state.messages)}",
+            user_question=user_input,
+            assistant_answer=full_response,
+        )
 
     st.session_state.messages.append(
         {"role": "assistant", "content": full_response, "bundle": bundle}

@@ -1,0 +1,201 @@
+"""Memória de Casos Resolvidos (Auto-realimentação com 0 tokens) — RC1-50P-16001.
+
+Armazena no próprio `data/maintenance.db` (tabelas `resolved_cases` + `resolved_cases_fts`)
+os diagnósticos validados pelos operadores/técnicos no chão de fábrica.
+Quando uma pergunta equivalente voltar a ocorrer, responde direto do SQLite (~10 ms, 0 tokens).
+"""
+
+from __future__ import annotations
+
+from contextlib import closing
+from datetime import datetime
+from pathlib import Path
+import re
+import sqlite3
+import unicodedata
+from typing import Any, Dict, Optional, Set
+
+from src.config import DB_PATH
+
+STOPWORDS_PT = {
+    "a", "o", "as", "os", "de", "da", "do", "das", "dos", "em", "na", "no", "nas", "nos",
+    "um", "uma", "uns", "umas", "e", "ou", "que", "com", "por", "para", "se", "ao", "aos",
+    "esta", "estao", "estar", "foi", "ser", "tem", "nao", "mais", "muito", "como", "qual",
+    "quais", "onde", "quando", "porque", "me", "meu", "minha", "aqui", "ali", "isso", "esse",
+    "essa", "este", "maquina", "linha", "erro", "problema", "falha", "alarme",
+}
+
+
+def _normalize_text(text: str) -> str:
+    s = unicodedata.normalize("NFKD", text or "")
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    s = re.sub(r"[^a-zA-Z0-9]+", " ", s.lower()).strip()
+    return re.sub(r"\s+", " ", s)
+
+
+def _key_tokens(text: str) -> Set[str]:
+    norm = _normalize_text(text)
+    toks = {t for t in norm.split() if len(t) >= 2 and t not in STOPWORDS_PT}
+    return toks
+
+
+def ensure_memory_table(db_path: Path = DB_PATH) -> None:
+    """Garante a existência das tabelas `resolved_cases` e `resolved_cases_fts`."""
+    if not db_path.exists():
+        return
+    with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS resolved_cases (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                question TEXT NOT NULL,
+                question_norm TEXT NOT NULL,
+                answer TEXT NOT NULL,
+                root_cause TEXT DEFAULT '',
+                hit_count INTEGER DEFAULT 1,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE VIRTUAL TABLE IF NOT EXISTS resolved_cases_fts USING fts5(
+                question,
+                root_cause,
+                answer,
+                content='resolved_cases',
+                content_rowid='id',
+                tokenize='unicode61 remove_diacritics 2'
+            )
+            """
+        )
+        conn.commit()
+
+
+def save_resolved_case(
+    question: str,
+    answer: str,
+    root_cause: str = "",
+    db_path: Path = DB_PATH,
+) -> int:
+    """Salva (ou atualiza) um caso resolvido na memória do SQLite."""
+    ensure_memory_table(db_path)
+    q_clean = (question or "").strip()
+    q_norm = _normalize_text(q_clean)
+    now = datetime.now().strftime("%d/%m/%Y %H:%M")
+
+    with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
+        existing = conn.execute(
+            "SELECT id, hit_count FROM resolved_cases WHERE question_norm = ?",
+            (q_norm,),
+        ).fetchone()
+        if existing:
+            case_id = existing[0]
+            conn.execute(
+                """
+                UPDATE resolved_cases
+                SET answer = ?, root_cause = CASE WHEN ? != '' THEN ? ELSE root_cause END,
+                    hit_count = hit_count + 1, updated_at = ?
+                WHERE id = ?
+                """,
+                (answer.strip(), root_cause.strip(), root_cause.strip(), now, case_id),
+            )
+        else:
+            cur = conn.execute(
+                """
+                INSERT INTO resolved_cases (question, question_norm, answer, root_cause, hit_count, created_at, updated_at)
+                VALUES (?, ?, ?, ?, 1, ?, ?)
+                """,
+                (q_clean, q_norm, answer.strip(), root_cause.strip(), now, now),
+            )
+            case_id = int(cur.lastrowid)
+
+        conn.execute("INSERT INTO resolved_cases_fts(resolved_cases_fts) VALUES('rebuild')")
+        conn.commit()
+    return case_id
+
+
+def find_resolved_case(query_pt: str, db_path: Path = DB_PATH) -> Optional[Dict[str, Any]]:
+    """Procura um caso já validado com alta confiança (evita falsos positivos)."""
+    if not db_path.exists():
+        return None
+    ensure_memory_table(db_path)
+
+    q_norm = _normalize_text(query_pt)
+    if len(q_norm) < 3:
+        return None
+
+    with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
+        conn.row_factory = sqlite3.Row
+
+        # 1. Match exato normalizado (100% de confiança)
+        row = conn.execute(
+            "SELECT * FROM resolved_cases WHERE question_norm = ? LIMIT 1",
+            (q_norm,),
+        ).fetchone()
+        if row:
+            conn.execute(
+                "UPDATE resolved_cases SET hit_count = hit_count + 1 WHERE id = ?",
+                (row["id"],),
+            )
+            conn.commit()
+            res = dict(row)
+            res["hit_count"] = int(res.get("hit_count", 1)) + 1
+            res["match_score"] = 1.0
+            return res
+
+        # 2. Match FTS5 + verificação estrita de sobreposição de tokens-chave (Jaccard >= 0.65)
+        q_toks = _key_tokens(query_pt)
+        if not q_toks:
+            return None
+
+        fts_expr = " OR ".join(f'"{t}"' for t in list(q_toks)[:10])
+        try:
+            candidates = conn.execute(
+                """
+                SELECT c.*
+                FROM resolved_cases_fts f
+                JOIN resolved_cases c ON c.id = f.rowid
+                WHERE resolved_cases_fts MATCH ?
+                ORDER BY bm25(resolved_cases_fts)
+                LIMIT 5
+                """,
+                (fts_expr,),
+            ).fetchall()
+        except sqlite3.OperationalError:
+            candidates = []
+
+        best_row = None
+        best_score = 0.0
+        for cand in candidates:
+            c_toks = _key_tokens(cand["question"])
+            if not c_toks:
+                continue
+            inter = len(q_toks & c_toks)
+            union = len(q_toks | c_toks)
+            jaccard = inter / union if union else 0.0
+            if jaccard > best_score:
+                best_score = jaccard
+                best_row = cand
+
+        if best_row is not None and best_score >= 0.65:
+            conn.execute(
+                "UPDATE resolved_cases SET hit_count = hit_count + 1 WHERE id = ?",
+                (best_row["id"],),
+            )
+            conn.commit()
+            res = dict(best_row)
+            res["hit_count"] = int(res.get("hit_count", 1)) + 1
+            res["match_score"] = round(best_score, 2)
+            return res
+
+    return None
+
+
+def count_resolved_cases(db_path: Path = DB_PATH) -> int:
+    if not db_path.exists():
+        return 0
+    ensure_memory_table(db_path)
+    with closing(sqlite3.connect(str(db_path), timeout=10.0)) as conn:
+        return int(conn.execute("SELECT count(*) FROM resolved_cases").fetchone()[0])
