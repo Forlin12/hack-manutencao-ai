@@ -268,11 +268,10 @@ def render_evidence_panel(
                 for m in bundle["oem_manuals"][:4]:
                     st.write(f"`{m['source_doc']}` — pág. {m['pdf_page']}")
             if bundle.get("work_orders"):
-                st.markdown("**Histórico de OS (`work_orders`):**")
+                st.markdown("**Histórico de OS e Soluções (`work_orders` / PMM):**")
                 for wo in bundle["work_orders"][:5]:
-                    st.write(
-                        f"`{wo['occurred_at']}` ({wo['breakdown_min']} min) — {wo['description']}"
-                    )
+                    sol_s = f" → **Solução:** {wo['solution']}" if wo.get("solution") else ""
+                    st.write(f"`{wo['occurred_at']}` — {wo['description']}{sol_s}")
 
 
 # Renderiza histórico da conversa

@@ -175,12 +175,13 @@ def format_evidence_for_llm(bundle: Dict[str, Any]) -> str:
             )
 
     if bundle.get("work_orders"):
-        parts.append("\n## Histórico de Ordens de Serviço da Linha (work_orders)")
+        parts.append("\n## Histórico de Ordens de Serviço e Soluções Reais da Linha (work_orders / PMM)")
         for wo in bundle["work_orders"][:6]:
             refs = f" | Refs: {wo['eplan_refs']}" if wo.get("eplan_refs") else ""
+            sol = f"\n  Solução aplicada em campo: {wo['solution']}" if wo.get("solution") else ""
             parts.append(
                 f"- [{wo['occurred_at']}] ({wo['breakdown_min']} min) {wo['description']} "
-                f"| Subsistema: {wo.get('subsystem', '-')}{refs}"
+                f"| Subsistema: {wo.get('subsystem', '-')}{refs}{sol}"
             )
 
     if bundle["crops"]:
@@ -249,9 +250,10 @@ def _format_offline_fallback_pt(query_pt: str, bundle: Dict[str, Any], show_bann
                 f"- Sintoma recebido: *\"{query_pt}\"*. Foram localizadas folhas EPLAN e/ou manuais potencialmente relacionados listados abaixo."
             )
     if bundle.get("work_orders"):
-        lines.append("- **Ocorrências recentes no histórico (`work_orders`):**")
-        for wo in bundle["work_orders"][:3]:
-            lines.append(f"  - `{wo['occurred_at']}` ({wo['breakdown_min']} min): {wo['description']}")
+        lines.append("- **Ocorrências e soluções reais no histórico (`work_orders` / PMM):**")
+        for wo in bundle["work_orders"][:4]:
+            sol_txt = f" → **Solução aplicada:** {wo['solution']}" if wo.get("solution") else ""
+            lines.append(f"  - `{wo['occurred_at']}`: {wo['description']}{sol_txt}")
 
     # 2. Guia Prático
     lines.append("\n### 2. Guia Prático de Troubleshooting e Ações Futuras")

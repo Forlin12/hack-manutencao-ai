@@ -714,11 +714,13 @@ def _retrieve_with_conn(
             if fts_wo:
                 rows = conn.execute(
                     """
-                    SELECT w.occurred_at, w.description, w.breakdown_min, w.subsystem, w.eplan_refs, w.mapping_status
+                    SELECT w.occurred_at, w.description, w.breakdown_min, w.subsystem,
+                           w.eplan_refs, w.mapping_status, COALESCE(w.solution, '') AS solution
                     FROM work_orders_fts f
                     JOIN work_orders w ON w.id = f.rowid
                     WHERE work_orders_fts MATCH ?
-                    ORDER BY w.breakdown_min DESC
+                    ORDER BY CASE WHEN COALESCE(w.solution, '') != '' THEN 0 ELSE 1 END,
+                             bm25(work_orders_fts), w.breakdown_min DESC
                     LIMIT 6
                     """,
                     (fts_wo,),
@@ -732,10 +734,12 @@ def _retrieve_with_conn(
                     num = df_m.group(1)
                     rows = conn.execute(
                         """
-                        SELECT occurred_at, description, breakdown_min, subsystem, eplan_refs, mapping_status
+                        SELECT occurred_at, description, breakdown_min, subsystem,
+                               eplan_refs, mapping_status, COALESCE(solution, '') AS solution
                         FROM work_orders
                         WHERE upper(description) LIKE ?
-                        ORDER BY breakdown_min DESC
+                        ORDER BY CASE WHEN COALESCE(solution, '') != '' THEN 0 ELSE 1 END,
+                                 breakdown_min DESC
                         LIMIT 6
                         """,
                         (f"%{num}%",),
