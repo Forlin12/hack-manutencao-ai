@@ -16,6 +16,13 @@ from src.agent import stream_diagnosis
 from src.config import CROPS_DIR, DB_PATH
 from src.eplan_cropper import render_eplan_full_page
 from src.memory_store import count_resolved_cases, save_resolved_case
+from src.shift_tracker import (
+    build_shift_handover_report,
+    format_duration,
+    get_historical_avg_min,
+    get_recent_incidents,
+    record_incident,
+)
 
 load_dotenv()
 
@@ -116,6 +123,14 @@ if "messages" not in st.session_state:
     st.session_state.messages = []
 if "retry_without_cache" not in st.session_state:
     st.session_state.retry_without_cache = None
+if "incident_start_ts" not in st.session_state:
+    st.session_state.incident_start_ts = None
+if "incident_symptom" not in st.session_state:
+    st.session_state.incident_symptom = ""
+if "incident_level" not in st.session_state:
+    st.session_state.incident_level = "Nível 1 (Operador)"
+if "incident_logged" not in st.session_state:
+    st.session_state.incident_logged = False
 
 # =============================================================================
 # BARRA LATERAL MINIMALISTA
@@ -126,7 +141,20 @@ with st.sidebar:
     st.markdown("**RC1-50P-16001** · Assistente de Manutenção")
 
     if st.button("🔄 Nova Conversa", use_container_width=True):
+        # Grava automaticamente o tempo da parada atual antes de abrir um chat novo
+        if st.session_state.incident_start_ts and not st.session_state.incident_logged:
+            record_incident(
+                started_ts=st.session_state.incident_start_ts,
+                ended_ts=time.time(),
+                symptom=st.session_state.incident_symptom,
+                level=st.session_state.incident_level,
+                status="Encerrado",
+            )
         st.session_state.messages = []
+        st.session_state.incident_start_ts = None
+        st.session_state.incident_symptom = ""
+        st.session_state.incident_level = "Nível 1 (Operador)"
+        st.session_state.incident_logged = False
         st.rerun()
 
     st.divider()
@@ -195,6 +223,33 @@ with st.sidebar:
         else:
             st.error("Banco `data/maintenance.db` não encontrado.")
 
+    with st.expander("📝 Passagem de Turno (MTTR)", expanded=False):
+        incidents = get_recent_incidents(limit=25)
+        hist_avg = get_historical_avg_min()
+        if incidents:
+            avg_sec = int(sum(i["duration_sec"] for i in incidents) / len(incidents))
+            st.caption(
+                f"**Paradas registradas:** {len(incidents)}  \n"
+                f"**MTTR no assistente:** {format_duration(avg_sec)}  \n"
+                f"**Média histórica (OS):** {hist_avg} min"
+            )
+            for inc in incidents[:5]:
+                st.caption(
+                    f"• `{inc['started_at'][11:16]}` ({format_duration(inc['duration_sec'])}) "
+                    f"— {inc['symptom'][:45]}"
+                )
+            report_txt = build_shift_handover_report(incidents, hist_avg)
+            st.download_button(
+                "⬇️ Baixar Passagem de Turno (.txt)",
+                data=report_txt.encode("utf-8"),
+                file_name=f"passagem_turno_RC1_50P_{time.strftime('%Y%m%d_%H%M')}.txt",
+                mime="text/plain",
+                use_container_width=True,
+                key="dl_shift_report",
+            )
+        else:
+            st.caption("Nenhuma parada encerrada ainda. O tempo é gravado ao resolver ou abrir uma nova conversa.")
+
 # =============================================================================
 # CABEÇALHO LIMPO + INDICADOR DE MOTOR ATIVO
 # =============================================================================
@@ -221,8 +276,13 @@ with hdr_r:
     )
 
 st.markdown("<div class='forvia-bar'></div>", unsafe_allow_html=True)
+timer_pill = ""
+if st.session_state.incident_start_ts and not st.session_state.incident_logged:
+    elapsed_now = int(time.time() - st.session_state.incident_start_ts)
+    timer_pill = f"<span class='status-pill'>⏱️ Parada atual: {format_duration(elapsed_now)}</span>"
 st.markdown(
     f"{engine_badge}"
+    f"{timer_pill}"
     "<span class='status-pill'>🟢 Nível 1: Operador</span>"
     "<span class='status-pill status-level2'>🔴 Nível 2: Manutenção</span>",
     unsafe_allow_html=True,
@@ -262,6 +322,16 @@ def render_evidence_panel(
                         answer=assistant_answer,
                         root_cause=rc_in,
                     )
+                    if st.session_state.incident_start_ts and not st.session_state.incident_logged:
+                        record_incident(
+                            started_ts=st.session_state.incident_start_ts,
+                            ended_ts=time.time(),
+                            symptom=st.session_state.incident_symptom or user_question,
+                            level=st.session_state.incident_level,
+                            status="Resolvido",
+                            root_cause=rc_in,
+                        )
+                        st.session_state.incident_logged = True
                     st.session_state[saved_flag] = True
                     st.rerun()
 
@@ -358,6 +428,10 @@ if st.session_state.retry_without_cache:
     use_cache_now = False
 
 if user_input:
+    if st.session_state.incident_start_ts is None:
+        st.session_state.incident_start_ts = time.time()
+        st.session_state.incident_symptom = user_input
+        st.session_state.incident_logged = False
     st.session_state.messages.append({"role": "user", "content": user_input})
     with st.chat_message("user"):
         st.markdown(user_input)
@@ -393,6 +467,8 @@ if user_input:
                 status_box.empty()
 
         full_response = st.write_stream(_stream_with_status())
+        if "Nível 2" in full_response:
+            st.session_state.incident_level = "Nível 2 (Manutenção)"
         elapsed_total = round(time.perf_counter() - t_resp0, 2)
         st.caption(f"⏱️ {elapsed_total}s")
         render_evidence_panel(
