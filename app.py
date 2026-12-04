@@ -34,7 +34,7 @@ st.markdown(
     <style>
     .block-container {
         max-width: 880px;
-        padding-top: 1.4rem;
+        padding-top: 3.4rem;
         padding-bottom: 2.5rem;
     }
     .forvia-bar {
