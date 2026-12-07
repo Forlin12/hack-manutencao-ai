@@ -360,6 +360,65 @@ def _format_offline_fallback_pt(query_pt: str, bundle: Dict[str, Any], show_bann
     return "\n".join(lines)
 
 
+def _extract_visual_keywords(
+    user_image_bytes: bytes,
+    query_pt: str,
+    gemini_key: Optional[str] = None,
+    openai_key: Optional[str] = None,
+) -> str:
+    """Passo 1 do Visual RAG: lê rapidamente o que aparece na foto (código, LED, modelo, peça)
+    para enriquecer a busca no banco SQLite/EPLAN antes da resposta final."""
+    extract_prompt = (
+        "Você é um inspetor visual industrial. Analise a imagem enviada e liste em UMA linha objetiva (máx. 40 palavras): "
+        "1) equipamento/marca/modelo visível (ex.: SEW MOVIDRIVE, Siemens S7, 3RM1, Pilz, Euchner MGB, Yaskawa DX200, PAC3200, Festo, sensor, cilindro, IHM); "
+        "2) códigos de erro/alarme ou textos legíveis na tela/etiqueta; "
+        "3) cor/estado de LEDs ou defeito físico visível. "
+        "Se não for equipamento industrial, diga apenas o que aparece na foto."
+    )
+    if gemini_key:
+        try:
+            from google import genai
+
+            client = genai.Client(api_key=gemini_key)
+            img = Image.open(io.BytesIO(user_image_bytes))
+            for mdl in ("gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+                try:
+                    resp = client.models.generate_content(model=mdl, contents=[extract_prompt, img])
+                    txt = (getattr(resp, "text", "") or "").strip()
+                    if txt:
+                        return txt
+                except Exception:
+                    continue
+        except Exception:
+            pass
+    if openai_key:
+        try:
+            from openai import OpenAI
+
+            client = OpenAI(api_key=openai_key)
+            b64 = base64.b64encode(user_image_bytes).decode("ascii")
+            resp = client.chat.completions.create(
+                model="gpt-4o-mini",
+                temperature=0.0,
+                max_tokens=120,
+                messages=[
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": extract_prompt},
+                            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}", "detail": "low"}},
+                        ],
+                    }
+                ],
+            )
+            txt = (resp.choices[0].message.content or "").strip() if resp.choices else ""
+            if txt:
+                return txt
+        except Exception:
+            pass
+    return ""
+
+
 def stream_diagnosis(
     query_pt: str,
     history: List[Dict[str, str]],
@@ -391,9 +450,44 @@ def stream_diagnosis(
             yield _build_emergency_response_pt(query_pt)
         return emergency_bundle, _gen_emergency()
 
+    # Resolve chaves API antes da busca para suportar Visual RAG em fotos
+    gemini_key = api_key if provider == "gemini" else (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
+    openai_key = api_key if provider == "openai" else os.getenv("OPENAI_API_KEY")
+
+    # Memória de Casos Resolvidos por imagem (SHA-256 exato -> 0 tokens, antes do Visual RAG)
+    if use_memory_cache and user_image_bytes:
+        cached_img_case = find_resolved_case_by_image(user_image_bytes)
+        if cached_img_case:
+            bundle = retrieve_context(query_pt=cached_img_case["question"], generate_crops=False, max_crops=0)
+            bundle["provider_used"] = "memoria_validada (0 tokens)"
+            bundle["resolved_case"] = cached_img_case
+            rc_note = (
+                f"\n\n> ✅ **Observação / Causa raiz salva:** {cached_img_case['root_cause']}"
+                if cached_img_case.get("root_cause")
+                else ""
+            )
+            header = (
+                f"> 🧠 **Resposta da Memória Validada (0 tokens · usado {cached_img_case['hit_count']}x · salvo em {cached_img_case['updated_at']})**\n\n"
+            )
+            def _gen_memory_img() -> Generator[str, None, None]:
+                yield header + cached_img_case["answer"] + rc_note
+            return bundle, _gen_memory_img()
+
+    # Se houver foto do usuário, extrai pistas visuais (código, LED, modelo) para buscar evidências reais no banco
+    visual_summary = ""
+    if user_image_bytes and provider != "offline":
+        visual_summary = _extract_visual_keywords(
+            user_image_bytes=user_image_bytes,
+            query_pt=query_pt,
+            gemini_key=gemini_key,
+            openai_key=openai_key,
+        )
+
     # Se for turno de acompanhamento curto, enriquece a busca com a pergunta inicial do usuário
     search_query = query_pt
-    if history:
+    if visual_summary:
+        search_query = f"{visual_summary} | {query_pt}"
+    elif history:
         first_user = next((m["content"] for m in history if m["role"] == "user"), "")
         if first_user and len(query_pt) < 90:
             search_query = f"{query_pt} | contexto anterior: {first_user[:140]}"
@@ -404,13 +498,9 @@ def stream_diagnosis(
         max_crops=max_crops if use_visual_vlm else 0,
     )
 
-    # Memória de Casos Resolvidos (auto-realimentação com 0 tokens — texto ou foto já cadastrada!)
-    if use_memory_cache:
-        cached_case = None
-        if user_image_bytes:
-            cached_case = find_resolved_case_by_image(user_image_bytes)
-        elif not history:
-            cached_case = find_resolved_case(query_pt)
+    # Memória de Casos Resolvidos por texto (somente quando NÃO há foto nova)
+    if use_memory_cache and not user_image_bytes and not history:
+        cached_case = find_resolved_case(query_pt)
         if cached_case:
             bundle["provider_used"] = "memoria_validada (0 tokens)"
             bundle["resolved_case"] = cached_case
@@ -428,10 +518,6 @@ def stream_diagnosis(
 
     evidence_text = format_evidence_for_llm(bundle)
 
-    # Resolve provedor e chave API automaticamente
-    gemini_key = api_key if provider == "gemini" else (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
-    openai_key = api_key if provider == "openai" else os.getenv("OPENAI_API_KEY")
-
     resolved = provider
     if resolved == "auto":
         if gemini_key:
@@ -440,6 +526,15 @@ def stream_diagnosis(
             resolved = "openai"
         else:
             resolved = "offline"
+    elif resolved == "ollama" and user_image_bytes:
+        # Modelos Ollama locais padrão (ex.: qwen2.5:7b) são somente texto;
+        # quando há foto, roteia automaticamente para VLM (Gemini/OpenAI) se houver chave configurada.
+        if gemini_key:
+            resolved = "gemini"
+            model_name = None
+        elif openai_key:
+            resolved = "openai"
+            model_name = None
 
     bundle["provider_used"] = resolved
 
@@ -455,7 +550,7 @@ def stream_diagnosis(
             from google.genai import types
 
             client = genai.Client(api_key=gemini_key)
-            mdl = model_name or "gemini-4-hydrogen"
+            mdl = model_name or "gemini-3.8-flash"
 
             # Monta histórico resumido das últimas 6 mensagens
             hist_text = ""
@@ -467,12 +562,22 @@ def stream_diagnosis(
                 ]
                 hist_text = "\n[HISTÓRICO DA SESSÃO DE DIAGNÓSTICO]\n" + "\n".join(hist_lines) + "\n"
 
+            photo_instruction = (
+                "INSTRUÇÃO PRIORITÁRIA PARA FOTO: Descreva PRIMEIRO o que você realmente vê nesta imagem específica "
+                "(equipamento/peça, marca/modelo, textos/códigos na tela, estado dos LEDs ou avaria física). "
+                "Depois relacione com [EVIDÊNCIAS RECUPERADAS] da máquina RC1-50P-16001. "
+                "Se o componente/problema da foto não constar no banco local, diga claramente o que aparece na foto e dê orientação técnica prática sem inventar tags do EPLAN.\n"
+                if user_image_bytes
+                else ""
+            )
+
             user_prompt = (
                 f"{hist_text}\n"
                 f"[MENSAGEM ATUAL DO TÉCNICO (em Português)]\n{query_pt}\n\n"
+                f"{photo_instruction}"
                 f"{evidence_text}\n\n"
                 "Responda EXCLUSIVAMENTE em Português, de forma direta, objetiva e prática de chão de fábrica.\n"
-                "TRAVA ANTI-ALUCINAÇÃO: Cite APENAS tags, códigos, endereços de E/S, páginas PDF e folhas EPLAN presentes literalmente em [EVIDÊNCIAS RECUPERADAS]. "
+                "TRAVA ANTI-ALUCINAÇÃO: Cite APENAS tags, códigos, endereços de E/S, páginas PDF e folhas EPLAN presentes literalmente em [EVIDÊNCIAS RECUPERADAS] ou claramente legíveis na FOTO anexada. "
                 "Se algo não constar nas evidências, diga explicitamente que não foi encontrado no banco.\n"
                 f"{followup_rule}"
             )
@@ -482,8 +587,7 @@ def stream_diagnosis(
                 try:
                     contents.append(Image.open(io.BytesIO(user_image_bytes)))
                     contents.append(
-                        "O operador/técnico anexou a FOTO acima (tela do IHM/robô, LED, inversor ou peça). "
-                        "Leia os códigos, textos, LEDs ou danos visíveis na imagem e combine com [EVIDÊNCIAS RECUPERADAS]."
+                        "Analise detalhadamente a FOTO acima. Leia todos os códigos, textos, LEDs, etiquetas ou danos visíveis na imagem e baseie o diagnóstico especificamente nela."
                     )
                 except Exception:
                     pass
@@ -495,8 +599,9 @@ def stream_diagnosis(
 
             yielded_any = False
             models_to_try = [mdl]
-            if mdl != "gemini-3.5-flash-lite":
-                models_to_try.append("gemini-3.5-flash-lite")
+            for fallback_mdl in ("gemini-3.8-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
+                if fallback_mdl not in models_to_try:
+                    models_to_try.append(fallback_mdl)
 
             gen_cfg_kwargs: Dict[str, Any] = {
                 "system_instruction": SYSTEM_PROMPT_PT,
@@ -539,15 +644,33 @@ def stream_diagnosis(
                         and "503" not in err_s
                         and "UNAVAILABLE" not in err_s
                         and "429" not in err_s
+                        and "404" not in err_s
+                        and "NOT_FOUND" not in err_s
                     ):
                         break
 
             if last_exc is not None and not yielded_any:
-                yield (
-                    f"> ⚠️ **Aviso da API Gemini:** modelo indisponível no momento (`{last_exc}`). "
-                    "Respondendo no **Modo Local Estruturado**:\n\n"
-                    + _format_offline_fallback_pt(query_pt, bundle, show_banner=False)
+                err_low = str(last_exc).lower()
+                is_quota = any(
+                    k in err_low
+                    for k in ("429", "resource_exhausted", "quota", "rate limit", "rate_limit", "exceeded")
                 )
+                if is_quota:
+                    yield (
+                        "> ⚠️ **Os tokens / cota desta chave API Gemini acabaram no momento.**\n"
+                        "> Para continuar usando a IA:\n"
+                        "> 1. Tente trocar o **Modelo Gemini** na barra lateral esquerda (ex.: `gemini-3.5-flash-lite` ou `gemini-2.5-flash-lite`), **ou**\n"
+                        "> 2. Aguarde alguns minutos para a cota renovar, **ou**\n"
+                        "> 3. Cole uma nova **Chave API Gemini** em `⚙️ Motor de IA / Chave`.\n>\n"
+                        "> *Abaixo segue a resposta automática pelo **Modo Local Estruturado** (offline):*\n\n"
+                        + _format_offline_fallback_pt(query_pt, bundle, show_banner=False)
+                    )
+                else:
+                    yield (
+                        f"> ⚠️ **Aviso da API Gemini:** modelo indisponível no momento (`{last_exc}`). "
+                        "Respondendo no **Modo Local Estruturado**:\n\n"
+                        + _format_offline_fallback_pt(query_pt, bundle, show_banner=False)
+                    )
 
         return bundle, _gen_gemini()
 
@@ -622,7 +745,7 @@ def stream_diagnosis(
 
             base_url = os.getenv("OLLAMA_BASE_URL", "http://localhost:11434/v1")
             client = OpenAI(base_url=base_url, api_key="ollama")
-            mdl = model_name or "qwen3.8"
+            mdl = model_name or "qwen2.5:7b"
 
             messages: List[Dict[str, Any]] = [{"role": "system", "content": SYSTEM_PROMPT_PT}]
             for m in history[-6:]:
@@ -636,7 +759,19 @@ def stream_diagnosis(
                 "Se algo não constar nas evidências, diga explicitamente que não foi encontrado no banco.\n"
                 f"{followup_rule}"
             )
-            messages.append({"role": "user", "content": user_text})
+            if user_image_bytes:
+                b64_o = base64.b64encode(user_image_bytes).decode("ascii")
+                messages.append(
+                    {
+                        "role": "user",
+                        "content": [
+                            {"type": "text", "text": user_text},
+                            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64_o}"}},
+                        ],
+                    }
+                )
+            else:
+                messages.append({"role": "user", "content": user_text})
             try:
                 stream = client.chat.completions.create(
                     model=mdl,
@@ -683,14 +818,23 @@ def transcribe_audio_pt(
             "Transcreva fielmente em Português o que o operador de fábrica falou sobre o problema da máquina. "
             "Retorne APENAS o texto transcrito, sem explicações."
         )
-        for mdl in ("gemini-3.5-flash-lite", "gemini-4-hydrogen"):
+        last_audio_exc: Optional[Exception] = None
+        for mdl in ("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"):
             try:
                 resp = client.models.generate_content(model=mdl, contents=[prompt, part])
                 txt = (getattr(resp, "text", "") or "").strip()
                 if txt:
                     return txt
-            except Exception:
+            except Exception as exc:
+                last_audio_exc = exc
                 continue
+        if last_audio_exc is not None:
+            err_low = str(last_audio_exc).lower()
+            if any(k in err_low for k in ("429", "resource_exhausted", "quota", "exceeded")):
+                raise RuntimeError(
+                    "Os tokens/cota desta chave API Gemini acabaram no momento. "
+                    "Aguarde alguns minutos ou informe uma nova Chave API Gemini na barra lateral."
+                )
 
     if openai_key:
         from openai import OpenAI

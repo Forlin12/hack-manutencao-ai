@@ -40,7 +40,7 @@ st.set_page_config(
     page_title="FORVIA Faurecia — Assistente RC1-50P-16001",
     page_icon="🔧",
     layout="centered",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
 # Estilo minimalista corporativo FORVIA Faurecia (#0025C9 Azul + #E4002B Vermelho + Branco)
@@ -100,9 +100,81 @@ st.markdown(
         border-color: #0025C9 !important;
         box-shadow: 0 0 0 1px #0025C9 !important;
     }
+    [data-testid="stPopover"] > button {
+        border-radius: 12px;
+        border: 1.5px solid #C7D4FF;
+        background: linear-gradient(180deg, #FFFFFF 0%, #F7F9FF 100%);
+        color: #0025C9;
+        font-weight: 600;
+        padding: 0.5rem 0.95rem;
+        box-shadow: 0 2px 6px rgba(0, 37, 201, 0.07);
+        transition: all 0.18s ease;
+    }
+    [data-testid="stPopover"] > button:hover {
+        border-color: #0025C9;
+        background: #EEF2FF;
+        color: #001B94;
+        box-shadow: 0 4px 12px rgba(0, 37, 201, 0.14);
+        transform: translateY(-1px);
+    }
+    [data-testid="stPopover"] > button [data-testid="stIconMaterial"] {
+        font-size: 1.3rem;
+        color: #0025C9;
+    }
+    .media-panel-header {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        margin-bottom: 0.65rem;
+    }
+    .media-icon-badge {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+    .media-icon-image {
+        background: #EEF2FF;
+        border: 1px solid #C7D4FF;
+    }
+    .media-icon-audio {
+        background: #FFF1F2;
+        border: 1px solid #FECDD3;
+    }
+    .media-panel-title {
+        font-weight: 700;
+        font-size: 0.95rem;
+        color: #0F172A;
+        line-height: 1.2;
+    }
+    .media-panel-sub {
+        font-size: 0.78rem;
+        color: #64748B;
+        line-height: 1.2;
+    }
     </style>
     """,
     unsafe_allow_html=True,
+)
+
+ICON_IMAGE_SVG = (
+    "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' "
+    "stroke='#0025C9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>"
+    "<path d='M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z'/>"
+    "<circle cx='12' cy='13' r='3'/>"
+    "</svg>"
+)
+
+ICON_AUDIO_SVG = (
+    "<svg width='20' height='20' viewBox='0 0 24 24' fill='none' "
+    "stroke='#E4002B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'>"
+    "<path d='M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z'/>"
+    "<path d='M19 10v2a7 7 0 0 1-14 0v-2'/>"
+    "<line x1='12' x2='12' y1='19' y2='22'/>"
+    "</svg>"
 )
 
 
@@ -145,6 +217,8 @@ if "pending_photo_bytes" not in st.session_state:
     st.session_state.pending_photo_bytes = None
 if "pending_voice_text" not in st.session_state:
     st.session_state.pending_voice_text = None
+if "photo_upload_nonce" not in st.session_state:
+    st.session_state.photo_upload_nonce = 0
 
 # =============================================================================
 # BARRA LATERAL MINIMALISTA
@@ -173,23 +247,23 @@ with st.sidebar:
 
     st.divider()
 
-    with st.expander("⚙️ Motor de IA / Chave", expanded=False):
+    with st.expander("⚙️ Motor de IA / Chave", expanded=True):
         provider_label = st.selectbox(
             "Provedor",
             options=[
-                "Ollama (100% Local — qwen3.8)",
-                "Automático (.env ou Modo Local)",
                 "Google Gemini",
+                "Automático (.env ou Modo Local)",
                 "OpenAI (GPT-4o / GPT-4o-mini)",
+                "Ollama (100% Local — qwen2.5:7b)",
                 "Modo Local Estruturado (Offline)",
             ],
             index=0,
         )
         provider_map = {
-            "Ollama (100% Local — qwen3.8)": "ollama",
-            "Automático (.env ou Modo Local)": "auto",
             "Google Gemini": "gemini",
+            "Automático (.env ou Modo Local)": "auto",
             "OpenAI (GPT-4o / GPT-4o-mini)": "openai",
+            "Ollama (100% Local — qwen2.5:7b)": "ollama",
             "Modo Local Estruturado (Offline)": "offline",
         }
         provider = provider_map[provider_label]
@@ -197,25 +271,43 @@ with st.sidebar:
         api_key_input = ""
         model_name = None
         if provider == "ollama":
-            model_name = st.text_input("Modelo Ollama", value="qwen3.8")
+            model_name = st.text_input("Modelo Ollama", value="qwen2.5:7b")
         elif provider in ("auto", "gemini"):
             if provider == "gemini":
                 api_key_input = st.text_input(
-                    "Chave Gemini",
-                    value=os.getenv("GEMINI_API_KEY", ""),
+                    "Chave API Gemini (obrigatória)",
+                    value="",
                     type="password",
-                )
+                    placeholder="Cole sua GEMINI_API_KEY aqui...",
+                ).strip()
+                if not api_key_input:
+                    st.warning("Informe sua chave de API do Gemini para liberar o chat.")
             model_name = st.selectbox(
                 "Modelo Gemini",
-                ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.5-flash"],
+                [
+                    "gemini-3.8-flash",
+                    "gemini-3.7-flash",
+                    "gemini-3.6-flash",
+                    "gemini-3.5-flash",
+                    "gemini-3.5-flash-lite",
+                    "gemini-3.1-flash-lite",
+                    "gemini-2.5-flash",
+                    "gemini-2.5-pro",
+                    "gemini-2.5-flash-lite",
+                    "gemini-4-hydrogen",
+                    "gemini-4-neon",
+                ],
                 index=0,
             )
         elif provider == "openai":
             api_key_input = st.text_input(
-                "Chave OpenAI",
-                value=os.getenv("OPENAI_API_KEY", ""),
+                "Chave API OpenAI (obrigatória)",
+                value="",
                 type="password",
-            )
+                placeholder="Cole sua OPENAI_API_KEY aqui...",
+            ).strip()
+            if not api_key_input:
+                st.warning("Informe sua chave de API da OpenAI para liberar o chat.")
             model_name = st.selectbox("Modelo OpenAI", ["gpt-4o-mini", "gpt-4o"], index=0)
 
         use_visual_vlm = st.toggle("Leitura visual EPLAN (VLM — mais lento)", value=False)
@@ -276,7 +368,7 @@ with st.sidebar:
             st.caption("Nenhum caso salvo ainda. Use '✅ Resolveu? Salvar na Memória' após uma resposta.")
         else:
             for c in saved_cases:
-                has_img = " 📷" if c.get("image_path") and Path(c["image_path"]).exists() else ""
+                has_img = " :material/image:" if c.get("image_path") and Path(c["image_path"]).exists() else ""
                 st.markdown(f"**#{c['id']}** · `{c['question'][:45]}` *(usado {c['hit_count']}x)*{has_img}")
                 new_rc = st.text_input(
                     "Causa raiz",
@@ -315,9 +407,17 @@ with st.sidebar:
 # =============================================================================
 # CABEÇALHO LIMPO + INDICADOR DE MOTOR ATIVO
 # =============================================================================
-has_key = bool(api_key_input or os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY"))
+if provider in ("gemini", "openai"):
+    has_key = bool(api_key_input)
+else:
+    has_key = bool(os.getenv("GEMINI_API_KEY") or os.getenv("OPENAI_API_KEY"))
+
+missing_required_key = provider in ("gemini", "openai") and not has_key
+
 if provider == "ollama":
-    engine_badge = f"<span class='status-pill status-online'>● Ollama Local ({model_name or 'qwen3.8'})</span>"
+    engine_badge = f"<span class='status-pill status-online'>● Ollama Local ({model_name or 'qwen2.5:7b'})</span>"
+elif missing_required_key:
+    engine_badge = "<span class='status-pill status-level2'>● Aguardando Chave API</span>"
 elif provider != "offline" and has_key:
     engine_badge = f"<span class='status-pill status-online'>● IA Ativa ({model_name or 'Auto'})</span>"
 else:
@@ -368,7 +468,7 @@ def render_evidence_panel(
         if rc_img and Path(rc_img).exists():
             st.image(
                 rc_img,
-                caption="📷 Imagem anexada à solução na Memória Validada",
+                caption="Imagem anexada à solução na Memória Validada",
                 use_container_width=True,
             )
 
@@ -388,7 +488,7 @@ def render_evidence_panel(
                     key=f"rc_in_{key_prefix}",
                 )
                 up_img = st.file_uploader(
-                    "📷 Anexar imagem da solução / sensor / ajuste (opcional)",
+                    ":material/add_photo_alternate: Anexar imagem da solução / sensor / ajuste (opcional)",
                     type=["png", "jpg", "jpeg", "webp"],
                     key=f"mem_img_{key_prefix}",
                 )
@@ -486,7 +586,7 @@ def render_evidence_panel(
 for idx_m, msg in enumerate(st.session_state.messages):
     with st.chat_message(msg["role"]):
         if msg.get("user_image"):
-            st.image(msg["user_image"], width=280, caption="📷 Foto enviada")
+            st.image(msg["user_image"], width=280, caption="Foto enviada")
         st.markdown(msg["content"])
         if msg["role"] == "assistant" and msg.get("bundle"):
             prev_q = (
@@ -501,40 +601,86 @@ for idx_m, msg in enumerate(st.session_state.messages):
                 assistant_answer=msg["content"],
             )
 
-# Barra compacta opcional de Foto (Tela/LED/Peça) e Voz
+# Barra compacta de Foto (Tela/LED/Peça) e Áudio (Voz) com ícones vetoriais
 attached_photo_bytes = None
-with st.expander("📸 Enviar Foto (Tela / LED / Peça) · 🎤 Falar por Voz", expanded=False):
-    tab_photo, tab_voice = st.tabs(["📸 Foto", "🎤 Voz"])
-    with tab_photo:
+if missing_required_key:
+    st.info("🔑 Informe sua **Chave API** na barra lateral esquerda (`⚙️ Motor de IA / Chave`) para ativar o diagnóstico com Google Gemini.")
+
+col_media_img, col_media_audio = st.columns(2, gap="small")
+
+with col_media_img:
+    with st.popover(
+        "Foto / Imagem",
+        icon=":material/add_a_photo:",
+        use_container_width=True,
+        disabled=missing_required_key,
+        help="Enviar foto ou usar a câmera para analisar tela, LED, inversor ou peça",
+    ):
+        st.markdown(
+            f"<div class='media-panel-header'>"
+            f"<span class='media-icon-badge media-icon-image'>{ICON_IMAGE_SVG}</span>"
+            f"<div><div class='media-panel-title'>Enviar Foto ou Câmera</div>"
+            f"<div class='media-panel-sub'>Tela, LED, inversor ou peça</div></div>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
         use_cam = st.toggle("Usar câmera do dispositivo", value=False, key="toggle_cam")
+        up_nonce = st.session_state.photo_upload_nonce
         if use_cam:
-            cam_file = st.camera_input("Tire foto da tela, LED ou peça", key="cam_input")
+            cam_file = st.camera_input("Tire foto da tela, LED ou peça", key=f"cam_input_{up_nonce}")
             if cam_file is not None:
                 attached_photo_bytes = cam_file.getvalue()
         else:
             up_file = st.file_uploader(
                 "Selecione foto da tela, LED, inversor ou peça",
                 type=["png", "jpg", "jpeg", "webp"],
-                key="chat_photo_up",
+                key=f"chat_photo_up_{up_nonce}",
             )
             if up_file is not None:
                 attached_photo_bytes = up_file.getvalue()
 
         if attached_photo_bytes:
             st.image(attached_photo_bytes, width=240)
-            if st.button("📤 Analisar esta foto agora", key="btn_send_photo"):
+            if st.button(
+                "Analisar esta foto agora",
+                icon=":material/auto_awesome:",
+                key="btn_send_photo",
+                use_container_width=True,
+            ):
                 st.session_state.pending_photo_bytes = attached_photo_bytes
-                st.session_state.pending_voice_text = "Analise esta foto da máquina (tela/LED/peça) e diga o problema e a solução."
+                st.session_state.pending_voice_text = (
+                    "Analise esta foto da máquina (tela/LED/peça) e diga o problema e a solução."
+                )
+                st.session_state.photo_upload_nonce += 1
                 st.rerun()
 
-    with tab_voice:
-        audio_val = st.audio_input("Clique no microfone e fale o problema em Português", key="voice_in")
+with col_media_audio:
+    with st.popover(
+        "Áudio / Voz",
+        icon=":material/mic:",
+        use_container_width=True,
+        disabled=missing_required_key,
+        help="Gravar áudio em Português para descrever o problema por voz",
+    ):
+        st.markdown(
+            f"<div class='media-panel-header'>"
+            f"<span class='media-icon-badge media-icon-audio'>{ICON_AUDIO_SVG}</span>"
+            f"<div><div class='media-panel-title'>Falar por Voz</div>"
+            f"<div class='media-panel-sub'>Clique no microfone e fale em Português</div></div>"
+            f"</div>",
+            unsafe_allow_html=True,
+        )
+        audio_val = st.audio_input(
+            "Gravar áudio",
+            key="voice_in",
+            label_visibility="collapsed",
+        )
         if audio_val is not None:
             raw_audio = audio_val.getvalue()
             ahash = hashlib.md5(raw_audio).hexdigest()
             if ahash != st.session_state.last_audio_hash:
                 st.session_state.last_audio_hash = ahash
-                with st.spinner("🎤 Transcrevendo áudio..."):
+                with st.spinner("Transcrevendo áudio..."):
                     try:
                         spoken = transcribe_audio_pt(
                             raw_audio,
@@ -548,7 +694,12 @@ with st.expander("📸 Enviar Foto (Tela / LED / Peça) · 🎤 Falar por Voz", 
                         st.error(f"Não foi possível transcrever o áudio: {exc}")
 
 # Campo principal de chat
-user_input = st.chat_input("Descreva o problema, alarme ou tag...")
+user_input = st.chat_input(
+    "Informe a chave API na barra lateral para começar..."
+    if missing_required_key
+    else "Descreva o problema, alarme ou tag...",
+    disabled=missing_required_key,
+)
 use_cache_now = True
 photo_for_turn = attached_photo_bytes
 
@@ -564,6 +715,8 @@ if st.session_state.retry_without_cache:
     use_cache_now = False
 
 if user_input:
+    if photo_for_turn and attached_photo_bytes is not None:
+        st.session_state.photo_upload_nonce += 1
     if st.session_state.incident_start_ts is None:
         st.session_state.incident_start_ts = time.time()
         st.session_state.incident_symptom = user_input
@@ -573,7 +726,7 @@ if user_input:
     )
     with st.chat_message("user"):
         if photo_for_turn:
-            st.image(photo_for_turn, width=280, caption="📷 Foto enviada")
+            st.image(photo_for_turn, width=280, caption="Foto enviada")
         st.markdown(user_input)
 
     with st.chat_message("assistant"):
